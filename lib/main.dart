@@ -48,6 +48,7 @@ class _ParentAuthScreenState extends State<ParentAuthScreen> {
   bool isRegister = false;
   bool useBangla = true;
   bool usePhone = false;
+  bool useWhatsApp = true;
   bool obscurePassword = true;
   bool busy = false;
   bool otpSent = false;
@@ -146,17 +147,18 @@ class _ParentAuthScreenState extends State<ParentAuthScreen> {
       final phone = normalizedPhone(identifierController.text.trim());
       await supabase.auth.signInWithOtp(
         phone: phone,
+        channel: OtpChannel.whatsapp,
         shouldCreateUser: isRegister,
         data: isRegister
             ? {'display_name': nameController.text.trim(), 'preferred_language': bn ? 'bn' : 'en'}
             : null,
       );
       if (mounted) setState(() => otpSent = true);
-      message(copy('আপনার মোবাইলে OTP পাঠানো হয়েছে।', 'An OTP has been sent to your phone.'));
+      message(copy('আপনার WhatsApp-এ OTP পাঠানো হয়েছে।', 'An OTP has been sent to your WhatsApp.'));
     } on AuthException catch (e) {
       message(e.message, error: true);
     } catch (_) {
-      message(copy('OTP পাঠানো যায়নি। নম্বর ও SMS সেটিংস যাচাই করুন।', 'Could not send OTP. Check the number and SMS configuration.'), error: true);
+      message(copy('OTP পাঠানো যায়নি। WhatsApp Provider সেটিংস যাচাই করুন।', 'Could not send OTP. Check WhatsApp provider configuration.'), error: true);
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -180,6 +182,19 @@ class _ParentAuthScreenState extends State<ParentAuthScreen> {
       message(e.message, error: true);
     } catch (_) {
       message(copy('OTP যাচাই করা যায়নি। আবার চেষ্টা করুন।', 'OTP verification failed. Please try again.'), error: true);
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> signInWithFacebook() async {
+    setState(() => busy = true);
+    try {
+      await supabase.auth.signInWithOAuth(OAuthProvider.facebook, redirectTo: 'io.supabase.flutter://login-callback/');
+    } on AuthException catch (e) {
+      message(e.message, error: true);
+    } catch (_) {
+      message(copy('Facebook Login শুরু করা যায়নি। Provider সেটিংস যাচাই করুন।', 'Could not start Facebook Login. Check provider configuration.'), error: true);
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -264,14 +279,14 @@ class _ParentAuthScreenState extends State<ParentAuthScreen> {
                   SegmentedButton<bool>(
                     segments: [
                       ButtonSegment(value: false, label: Text(copy('ইমেইল', 'Email')), icon: const Icon(Icons.mail_outline)),
-                      ButtonSegment(value: true, label: Text(copy('মোবাইল + OTP', 'Phone + OTP')), icon: const Icon(Icons.phone_iphone)),
+                      ButtonSegment(value: true, label: Text(copy('WhatsApp OTP', 'WhatsApp OTP')), icon: const Icon(Icons.chat_rounded)),
                     ],
                     selected: {usePhone},
                     onSelectionChanged: (v) => setState(() { usePhone = v.first; otpSent = false; }),
                     showSelectedIcon: false,
                   ),
                   const SizedBox(height: 14),
-                  _field(identifierController, usePhone ? copy('মোবাইল নম্বর', 'Mobile number') : copy('ইমেইল ঠিকানা', 'Email address'), usePhone ? '01XXXXXXXXX' : 'name@example.com', usePhone ? Icons.phone_outlined : Icons.email_outlined, keyboard: usePhone ? TextInputType.phone : TextInputType.emailAddress),
+                  _field(identifierController, usePhone ? copy('WhatsApp নম্বর', 'WhatsApp number') : copy('ইমেইল ঠিকানা', 'Email address'), usePhone ? '01XXXXXXXXX' : 'name@example.com', usePhone ? Icons.chat_rounded : Icons.email_outlined, keyboard: usePhone ? TextInputType.phone : TextInputType.emailAddress),
                   if (!usePhone) ...[
                     const SizedBox(height: 16),
                     _field(passwordController, copy('পাসওয়ার্ড', 'Password'), copy('আপনার পাসওয়ার্ড লিখুন', 'Enter your password'), Icons.lock_outline_rounded, obscure: obscurePassword, suffix: IconButton(onPressed: () => setState(() => obscurePassword = !obscurePassword), icon: Icon(obscurePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined))),
@@ -294,6 +309,15 @@ class _ParentAuthScreenState extends State<ParentAuthScreen> {
                       ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
                       : Text(otpSent ? copy('যাচাই করে প্রবেশ করুন', 'Verify and continue') : (usePhone ? copy('OTP পাঠান', 'Send OTP') : (isRegister ? copy('অ্যাকাউন্ট তৈরি করুন', 'Create account') : copy('প্রবেশ করুন', 'Sign in'))),
                           style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                ),
+                const SizedBox(height: 12),
+                Row(children: const [Expanded(child: Divider()), Padding(padding: EdgeInsets.symmetric(horizontal: 12), child: Text('OR')), Expanded(child: Divider())]),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: busy ? null : signInWithFacebook,
+                  icon: const Icon(Icons.facebook_rounded, color: Color(0xFF1877F2)),
+                  label: Text(copy('Facebook দিয়ে চালিয়ে যান', 'Continue with Facebook')),
+                  style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
                 ),
                 const SizedBox(height: 20),
                 Row(mainAxisAlignment: MainAxisAlignment.center, children: [
