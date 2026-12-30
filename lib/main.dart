@@ -340,7 +340,7 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
             Text(copy('শিশুর প্রোফাইল (', 'Child Profiles (') + children.length.toString() + ')',
               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
             const SizedBox(height: 12),
-            if (children.isEmpty) const Padding(padding: EdgeInsets.all(22),
+            if (children.isEmpty) Padding(padding: const EdgeInsets.all(22),
               child: Column(children: [
                 Icon(Icons.child_care_rounded, size: 48, color: Color(0xFF8B83E8)),
                 SizedBox(height: 10),
@@ -351,7 +351,7 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
                 child: Icon(childAvatars[child['avatar_key']] ?? Icons.face_rounded,
                   color: const Color(0xFF635BDA))),
               title: Text(child['display_name'] as String),
-              subtitle: Text((child['age_years'] ?? '—').toString() + ' বছর'),
+              subtitle: Text((child['age_years'] ?? '—').toString() + (parentBn ? ' বছর' : ' years')),
               trailing: IconButton(
                 tooltip: copy('শেখার রিপোর্ট', 'Learning report'),
                 icon: const Icon(Icons.analytics_outlined, color: Color(0xFF635BDA)),
@@ -403,7 +403,7 @@ class _ChildProfileCreateScreenState extends State<ChildProfileCreateScreen> {
     final name = nameController.text.trim();
     if (name.isEmpty || name.length > 60 || birthDate == null ||
         ageOn(birthDate!) < 2 || ageOn(birthDate!) > 10) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(copy('নাম দিন এবং শিশুর বয়স ২ থেকে ১০ বছরের মধ্যে নির্বাচন করুন।', 'Enter a name and select an age between 2 and 10 years.'))));
       return;
     }
@@ -424,7 +424,7 @@ class _ChildProfileCreateScreenState extends State<ChildProfileCreateScreen> {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(e.message), backgroundColor: Theme.of(context).colorScheme.error));
     } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(copy('প্রোফাইল তৈরি করা যায়নি। আবার চেষ্টা করুন।', 'Could not create the profile. Please try again.'))));
     } finally { if (mounted) setState(() => saving = false); }
   }
@@ -441,7 +441,7 @@ class _ChildProfileCreateScreenState extends State<ChildProfileCreateScreen> {
         ThreeDLearningButton(onPressed: chooseDate, icon: Icons.calendar_month_rounded,
           label: birthDate == null ? 'জন্মতারিখ নির্বাচন করুন' :
             birthDate!.day.toString() + '/' + birthDate!.month.toString() + '/' +
-            birthDate!.year.toString() + ' • বয়স ' + ageOn(birthDate!).toString() + ' বছর',
+            birthDate!.year.toString() + (bn ? ' • বয়স ' : ' • Age ') + ageOn(birthDate!).toString() + (bn ? ' বছর' : ' years'),
           backgroundColor: const Color(0xFF3986D8)),
         const SizedBox(height: 20),
         Text(copy('Avatar নির্বাচন করুন', 'Choose an avatar'), style: TextStyle(fontWeight: FontWeight.w800)),
@@ -996,8 +996,8 @@ class _ParentPinScreenState extends State<ParentPinScreen> {
             FilledButton(onPressed: busy ? null : changePin, child: Text(busy ? copy('সংরক্ষণ হচ্ছে…', 'Saving…') : copy('PIN পরিবর্তন করুন', 'Change PIN'))),
             TextButton(onPressed: () => setState(() { changing = false; errorText = null; }), child: Text(copy('ফিরে যান', 'Back'))),
           ] else ...[
-            Card(elevation: 0, child: const ListTile(
-              leading: Icon(Icons.verified_user_rounded, color: Colors.green),
+            Card(elevation: 0, child: ListTile(
+              leading: const Icon(Icons.verified_user_rounded, color: Colors.green),
               title: Text(copy('PIN যাচাই সফল', 'PIN verified')),
               subtitle: Text(copy('Session token শুধু অ্যাপের মেমোরিতে রাখা হয়েছে।', 'The session token is stored in app memory only.')),
             )),
