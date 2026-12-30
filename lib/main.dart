@@ -459,6 +459,8 @@ class _ChildLearningHomeScreenState extends State<ChildLearningHomeScreen> {
   String? error;
   Map<String, dynamic>? ageLevel;
   List<Map<String, dynamic>> skills = [];
+  int completedLessons = 0;
+  int totalLearningSeconds = 0;
 
   int? get childAge {
     final value = widget.child['age_years'];
@@ -486,10 +488,19 @@ class _ChildLearningHomeScreenState extends State<ChildLearningHomeScreen> {
         .select('id, code, title_bn, title_en, learning_objective_bn, learning_objective_en, subject_id, age_level_id, sort_order, subjects!inner(id, code, title_bn, title_en, icon_key, sort_order)')
         .eq('age_level_id', selectedLevel['id']).eq('is_active', true)
         .order('sort_order');
+      final progressRows = await supabase.from('learning_progress')
+        .select('status, time_spent_seconds')
+        .eq('child_id', widget.child['id']);
+      final progress = List<Map<String, dynamic>>.from(progressRows);
+      final completed = progress.where((row) => row['status'] == 'completed').length;
+      final seconds = progress.fold<int>(0, (sum, row) =>
+        sum + ((row['time_spent_seconds'] as num?)?.toInt() ?? 0));
       if (!mounted) return;
       setState(() {
         ageLevel = selectedLevel;
         skills = List<Map<String, dynamic>>.from(rows);
+        completedLessons = completed;
+        totalLearningSeconds = seconds;
         loading = false;
       });
     } catch (e) {
@@ -547,6 +558,29 @@ class _ChildLearningHomeScreenState extends State<ChildLearningHomeScreen> {
                   const SizedBox(height: 6),
                   Text(bn ? age + ' বছর • ' + stage : 'Age ' + age + ' • ' + stage,
                     textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 18),
+                  Card(
+                    elevation: 0,
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Row(children: [
+                        const CircleAvatar(
+                          backgroundColor: Color(0xFFECEBFA),
+                          child: Icon(Icons.emoji_events_rounded, color: Color(0xFF635BDA)),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(bn ? 'তোমার শেখার অগ্রগতি' : 'Your learning progress',
+                            style: const TextStyle(fontWeight: FontWeight.w800)),
+                          const SizedBox(height: 4),
+                          Text(bn
+                            ? '$completedLessons টি পাঠ সম্পন্ন • ${(totalLearningSeconds ~/ 60)} মিনিট শেখা'
+                            : '$completedLessons lessons completed • ${(totalLearningSeconds ~/ 60)} min learning',
+                            style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
+                        ])),
+                      ]),
+                    ),
+                  ),
                   const SizedBox(height: 22),
                   Text(bn ? 'আজ কী শিখবে?' : 'What will you learn today?',
                     style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
