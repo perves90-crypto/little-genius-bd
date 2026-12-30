@@ -446,39 +446,253 @@ class _ChildProfileCreateScreenState extends State<ChildProfileCreateScreen> {
   }
 }
 
-class ChildLearningHomeScreen extends StatelessWidget {
+class ChildLearningHomeScreen extends StatefulWidget {
   const ChildLearningHomeScreen({super.key, required this.child});
   final Map<String, dynamic> child;
   @override
+  State<ChildLearningHomeScreen> createState() => _ChildLearningHomeScreenState();
+}
+
+class _ChildLearningHomeScreenState extends State<ChildLearningHomeScreen> {
+  bool loading = true;
+  String? error;
+  Map<String, dynamic>? ageLevel;
+  List<Map<String, dynamic>> skills = [];
+
+  int? get childAge {
+    final value = widget.child['age_years'];
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    return int.tryParse(value?.toString() ?? '');
+  }
+
+  @override
+  void initState() { super.initState(); loadCurriculum(); }
+
+  Future<void> loadCurriculum() async {
+    setState(() { loading = true; error = null; });
+    try {
+      final age = childAge;
+      if (age == null || age < 2 || age > 10) {
+        throw Exception('শিশুর বয়সের তথ্য পাওয়া যায়নি। অভিভাবক ড্যাশবোর্ড থেকে প্রোফাইল আপডেট করুন।');
+      }
+      final levels = await supabase.from('age_levels')
+        .select('id, code, title_bn, title_en, min_age, max_age')
+        .eq('is_active', true).lte('min_age', age).gte('max_age', age).limit(1);
+      if (levels.isEmpty) throw Exception('এই বয়সের জন্য শেখার স্তর পাওয়া যায়নি।');
+      final selectedLevel = Map<String, dynamic>.from(levels.first);
+      final rows = await supabase.from('curriculum_skills')
+        .select('id, code, title_bn, title_en, learning_objective_bn, learning_objective_en, subject_id, sort_order, subjects!inner(id, code, title_bn, title_en, icon_key, sort_order)')
+        .eq('age_level_id', selectedLevel['id']).eq('is_active', true)
+        .order('sort_order');
+      if (!mounted) return;
+      setState(() {
+        ageLevel = selectedLevel;
+        skills = List<Map<String, dynamic>>.from(rows);
+        loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() { error = e.toString().replaceFirst('Exception: ', ''); loading = false; });
+    }
+  }
+
+  IconData subjectIcon(String? code) {
+    switch (code) {
+      case 'BANGLA': return Icons.menu_book_rounded;
+      case 'ENGLISH': return Icons.translate_rounded;
+      case 'MATHEMATICS': return Icons.calculate_rounded;
+      case 'GENERAL_KNOWLEDGE': return Icons.public_rounded;
+      case 'SCIENCE': return Icons.science_rounded;
+      case 'ETHICS_SOCIAL': return Icons.volunteer_activism_rounded;
+      case 'CREATIVE_LEARNING': return Icons.palette_rounded;
+      case 'BRAIN_DEVELOPMENT': return Icons.psychology_rounded;
+      case 'SPEAKING_LISTENING': return Icons.record_voice_over_rounded;
+      case 'EDUCATIONAL_GAMES': return Icons.extension_rounded;
+      case 'ASSESSMENT': return Icons.quiz_rounded;
+      default: return Icons.school_rounded;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final name = child['display_name'] as String? ?? 'বন্ধু';
-    return Scaffold(appBar: AppBar(title: const Text('Little Genius BD')),
-      body: ListView(padding: const EdgeInsets.all(22), children: [
-        CircleAvatar(radius: 42, backgroundColor: const Color(0xFFECEBFA),
-          child: Icon(childAvatars[child['avatar_key']] ?? Icons.face_rounded,
-            size: 46, color: const Color(0xFF635BDA))),
-        const SizedBox(height: 14),
-        Text('হ্যালো, ' + name + '!', textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w900)),
-        const SizedBox(height: 24),
-        const _LearningTile(icon: Icons.menu_book_rounded, title: 'বাংলা', subtitle: 'অক্ষর ও শব্দ শিখি'),
-        const _LearningTile(icon: Icons.translate_rounded, title: 'English', subtitle: 'Letters and words'),
-        const _LearningTile(icon: Icons.calculate_rounded, title: 'গণিত', subtitle: 'সংখ্যা ও হিসাব'),
-        const _LearningTile(icon: Icons.extension_rounded, title: 'শিক্ষামূলক গেম', subtitle: 'খেলতে খেলতে শিখি'),
-        const SizedBox(height: 14),
-        const Text('শেখার বিষয়গুলো পরবর্তী ধাপে যুক্ত করা হবে।', textAlign: TextAlign.center),
-      ]));
+    final name = widget.child['display_name'] as String? ?? 'বন্ধু';
+    final bn = widget.child['preferred_language'] != 'en';
+    final age = childAge?.toString() ?? '';
+    final stage = ageLevel == null ? '' : (bn ? ageLevel!['title_bn'] : ageLevel!['title_en']).toString();
+    return Scaffold(
+      appBar: AppBar(title: const Text('Little Genius BD')),
+      body: SafeArea(
+        child: loading
+          ? const Center(child: CircularProgressIndicator())
+          : error != null
+            ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(
+                mainAxisSize: MainAxisSize.min, children: [
+                  const Icon(Icons.cloud_off_rounded, size: 48),
+                  const SizedBox(height: 12),
+                  Text(error!, textAlign: TextAlign.center),
+                  const SizedBox(height: 14),
+                  FilledButton.icon(onPressed: loadCurriculum, icon: const Icon(Icons.refresh), label: const Text('আবার চেষ্টা করুন')),
+                ])))
+            : RefreshIndicator(onRefresh: loadCurriculum, child: ListView(
+                padding: const EdgeInsets.all(20),
+                children: [
+                  Center(child: CircleAvatar(radius: 38, backgroundColor: const Color(0xFFECEBFA),
+                    child: Icon(childAvatars[widget.child['avatar_key']] ?? Icons.face_rounded,
+                      size: 42, color: const Color(0xFF635BDA)))),
+                  const SizedBox(height: 12),
+                  Text((bn ? 'হ্যালো, ' : 'Hello, ') + name + '!',
+                    textAlign: TextAlign.center, style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 6),
+                  Text(bn ? age + ' বছর • ' + stage : 'Age ' + age + ' • ' + stage,
+                    textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 22),
+                  Text(bn ? 'আজ কী শিখবে?' : 'What will you learn today?',
+                    style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 12),
+                  if (skills.isEmpty)
+                    const Padding(padding: EdgeInsets.all(20), child: Text('এই স্তরে এখনো কোনো বিষয় যুক্ত হয়নি।', textAlign: TextAlign.center)),
+                  ..._groupSkills(skills).map((group) {
+                    final subject = group['subject'] as Map<String, dynamic>;
+                    final subjectSkills = group['skills'] as List<Map<String, dynamic>>;
+                    final title = bn ? subject['title_bn'] : subject['title_en'];
+                    final preview = subjectSkills.take(2).map((s) => bn ? s['title_bn'] : s['title_en']).join(' • ');
+                    return Card(
+                      elevation: 0,
+                      margin: const EdgeInsets.only(bottom: 10),
+                      child: ListTile(
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        leading: CircleAvatar(radius: 25, backgroundColor: const Color(0xFFECEBFA),
+                          child: Icon(subjectIcon(subject['code']?.toString()), color: const Color(0xFF635BDA))),
+                        title: Text(title?.toString() ?? '', style: const TextStyle(fontWeight: FontWeight.w800)),
+                        subtitle: Text(subjectSkills.length.toString() + (bn ? ' টি শেখার দক্ষতা\n' : ' learning skills\n') + preview,
+                          maxLines: 2, overflow: TextOverflow.ellipsis),
+                        isThreeLine: true,
+                        trailing: const Icon(Icons.chevron_right_rounded),
+                        onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                          builder: (_) => SubjectSkillScreen(subject: subject, skills: subjectSkills, isBangla: bn))),
+                      ),
+                    );
+                  }),
+                  const SizedBox(height: 10),
+                  Text(bn
+                    ? 'তোমার বয়স অনুযায়ী বিষয়গুলো সাজানো হয়েছে। প্রতিটি দক্ষতায় Beginner, Intermediate ও Advanced ধাপ থাকবে।'
+                    : 'Subjects are selected for your age. Each skill has Beginner, Intermediate and Advanced steps.',
+                    textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                ],
+              )),
+      ),
+    );
+  }
+
+  List<Map<String, dynamic>> _groupSkills(List<Map<String, dynamic>> rows) {
+    final groups = <String, Map<String, dynamic>>{};
+    for (final row in rows) {
+      final subject = Map<String, dynamic>.from(row['subjects'] as Map);
+      final id = subject['id'].toString();
+      groups.putIfAbsent(id, () => {'subject': subject, 'skills': <Map<String, dynamic>>[]});
+      (groups[id]!['skills'] as List<Map<String, dynamic>>).add(row);
+    }
+    final result = groups.values.toList();
+    result.sort((a, b) => ((a['subject'] as Map)['sort_order'] as num)
+      .compareTo(((b['subject'] as Map)['sort_order'] as num)));
+    return result;
   }
 }
-class _LearningTile extends StatelessWidget {
-  const _LearningTile({required this.icon, required this.title, required this.subtitle});
-  final IconData icon;
-  final String title;
-  final String subtitle;
+
+class SubjectSkillScreen extends StatelessWidget {
+  const SubjectSkillScreen({super.key, required this.subject, required this.skills, required this.isBangla});
+  final Map<String, dynamic> subject;
+  final List<Map<String, dynamic>> skills;
+  final bool isBangla;
+
   @override
-  Widget build(BuildContext context) => Card(elevation: 0,
-    child: ListTile(leading: CircleAvatar(child: Icon(icon)),
-      title: Text(title), subtitle: Text(subtitle)));
+  Widget build(BuildContext context) {
+    final title = isBangla ? subject['title_bn'] : subject['title_en'];
+    return Scaffold(
+      appBar: AppBar(title: Text(title?.toString() ?? 'Subject')),
+      body: ListView(padding: const EdgeInsets.all(20), children: [
+        Text(isBangla ? 'এই বিষয়ের শেখার দক্ষতা' : 'Skills in this subject',
+          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 14),
+        ...skills.map((skill) {
+          final skillTitle = isBangla ? skill['title_bn'] : skill['title_en'];
+          final objective = isBangla ? skill['learning_objective_bn'] : skill['learning_objective_en'];
+          return Card(elevation: 0, child: ListTile(
+            leading: const CircleAvatar(child: Icon(Icons.lightbulb_outline_rounded)),
+            title: Text(skillTitle?.toString() ?? ''),
+            subtitle: Text(objective?.toString() ?? ''),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => SkillLevelScreen(skill: skill, isBangla: isBangla))),
+          ));
+        }),
+      ]),
+    );
+  }
+}
+
+class SkillLevelScreen extends StatefulWidget {
+  const SkillLevelScreen({super.key, required this.skill, required this.isBangla});
+  final Map<String, dynamic> skill;
+  final bool isBangla;
+  @override
+  State<SkillLevelScreen> createState() => _SkillLevelScreenState();
+}
+
+class _SkillLevelScreenState extends State<SkillLevelScreen> {
+  bool loading = true;
+  String? error;
+  List<Map<String, dynamic>> steps = [];
+
+  @override
+  void initState() { super.initState(); loadSteps(); }
+
+  Future<void> loadSteps() async {
+    try {
+      final rows = await supabase.from('skill_level_steps')
+        .select('id, level_code, title_bn, title_en, success_criteria_bn, success_criteria_en, sort_order')
+        .eq('skill_id', widget.skill['id']).order('sort_order');
+      if (!mounted) return;
+      setState(() { steps = List<Map<String, dynamic>>.from(rows); loading = false; });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() { error = widget.isBangla ? 'শেখার ধাপ লোড করা যায়নি।' : 'Could not load learning steps.'; loading = false; });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bn = widget.isBangla;
+    final title = bn ? widget.skill['title_bn'] : widget.skill['title_en'];
+    return Scaffold(
+      appBar: AppBar(title: Text(title?.toString() ?? 'Learning skill')),
+      body: SafeArea(child: loading
+        ? const Center(child: CircularProgressIndicator())
+        : error != null
+          ? Center(child: Text(error!))
+          : ListView(padding: const EdgeInsets.all(20), children: [
+              Text(bn ? 'তোমার শেখার ৩টি ধাপ' : 'Your 3 learning stages',
+                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 14),
+              ...steps.map((step) {
+                final level = step['level_code'].toString();
+                final icon = level == 'BEGINNER' ? Icons.looks_one_rounded
+                  : level == 'INTERMEDIATE' ? Icons.looks_two_rounded : Icons.looks_3_rounded;
+                return Card(elevation: 0, child: ListTile(
+                  leading: CircleAvatar(child: Icon(icon)),
+                  title: Text((bn ? step['title_bn'] : step['title_en']).toString()),
+                  subtitle: Text((bn ? step['success_criteria_bn'] : step['success_criteria_en']).toString()),
+                ));
+              }),
+              const SizedBox(height: 12),
+              Text(bn
+                ? 'এগুলো শেখার লক্ষ্য। পাঠ, অনুশীলন ও মূল্যায়ন পরবর্তী কনটেন্ট ধাপে যুক্ত হবে।'
+                : 'These are learning milestones. Lessons, practice and assessments will be added in the next content phase.',
+                textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+            ])),
+    );
+  }
 }
 
 
