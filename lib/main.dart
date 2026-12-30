@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'interactive_lesson_screen.dart';
 
 const supabaseUrl = 'https://bmpbymvoallbqpkgsgpp.supabase.co';
 const supabasePublishableKey = 'sb_publishable_JHSrQwTaD7Uk9Ja0vpTUUw_DlIH4n4E';
@@ -482,7 +483,7 @@ class _ChildLearningHomeScreenState extends State<ChildLearningHomeScreen> {
       if (levels.isEmpty) throw Exception('এই বয়সের জন্য শেখার স্তর পাওয়া যায়নি।');
       final selectedLevel = Map<String, dynamic>.from(levels.first);
       final rows = await supabase.from('curriculum_skills')
-        .select('id, code, title_bn, title_en, learning_objective_bn, learning_objective_en, subject_id, sort_order, subjects!inner(id, code, title_bn, title_en, icon_key, sort_order)')
+        .select('id, code, title_bn, title_en, learning_objective_bn, learning_objective_en, subject_id, age_level_id, sort_order, subjects!inner(id, code, title_bn, title_en, icon_key, sort_order)')
         .eq('age_level_id', selectedLevel['id']).eq('is_active', true)
         .order('sort_order');
       if (!mounted) return;
@@ -685,10 +686,18 @@ class _SkillLevelScreenState extends State<SkillLevelScreen> {
                   subtitle: Text((bn ? step['success_criteria_bn'] : step['success_criteria_en']).toString()),
                 ));
               }),
+              const SizedBox(height: 18),
+              FilledButton.icon(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => InteractiveLessonScreen(skill: widget.skill, isBangla: bn))),
+                icon: const Icon(Icons.play_circle_fill_rounded),
+                label: Text(bn ? 'এই দক্ষতার পাঠ শুরু করো' : 'Start this skill lesson'),
+                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
+              ),
               const SizedBox(height: 12),
               Text(bn
-                ? 'এগুলো শেখার লক্ষ্য। পাঠ, অনুশীলন ও মূল্যায়ন পরবর্তী কনটেন্ট ধাপে যুক্ত হবে।'
-                : 'These are learning milestones. Lessons, practice and assessments will be added in the next content phase.',
+                ? 'পাঠটি তোমার বয়স ও বিষয়ের সঙ্গে মিলিয়ে দেখানো হবে।'
+                : 'The lesson is selected for your age and subject.',
                 textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
             ])),
     );
