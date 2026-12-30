@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'widgets/three_d_learning_button.dart';
 
 class InteractiveLessonScreen extends StatefulWidget {
   const InteractiveLessonScreen({super.key, required this.skill, required this.isBangla, required this.childId});
@@ -160,10 +161,11 @@ class _InteractiveLessonScreenState extends State<InteractiveLessonScreen> {
             subtitle: Text(localized(item['explanation'])),
           )),
           const SizedBox(height: 10),
-          FilledButton.icon(
+          ThreeDLearningButton(
             onPressed: () => Navigator.of(context).pop(),
-            icon: const Icon(Icons.check_circle_outline_rounded),
-            label: Text(bn ? 'শেষ করো' : 'Finish'),
+            icon: Icons.check_circle_outline_rounded,
+            label: bn ? 'শেষ করো' : 'Finish',
+            backgroundColor: const Color(0xFF239B72),
           ),
         ]),
       ));
@@ -195,13 +197,12 @@ class _InteractiveLessonScreenState extends State<InteractiveLessonScreen> {
             const Divider(height: 20),
           ]);
         }),
-        FilledButton.icon(
+        ThreeDLearningButton(
           onPressed: submitting ? null : submitQuiz,
-          icon: submitting
-              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-              : const Icon(Icons.send_rounded),
-          label: Text(submitting ? (bn ? 'জমা হচ্ছে…' : 'Submitting…') : (bn ? 'উত্তর জমা দাও' : 'Submit answers')),
-          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+          icon: Icons.send_rounded,
+          loading: submitting,
+          label: submitting ? (bn ? 'জমা হচ্ছে…' : 'Submitting…') : (bn ? 'উত্তর জমা দাও' : 'Submit answers'),
+          backgroundColor: const Color(0xFF239B72),
         ),
       ]),
     ));
@@ -270,11 +271,10 @@ class _InteractiveLessonScreenState extends State<InteractiveLessonScreen> {
                           ),
                           const SizedBox(height: 20),
                           if (stepIndex < steps.length - 1)
-                            FilledButton.icon(
+                            ThreeDLearningButton(
                               onPressed: () => setState(() => stepIndex++),
-                              icon: const Icon(Icons.arrow_forward_rounded),
-                              label: Text(bn ? 'পরের ধাপ' : 'Next step'),
-                              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
+                              icon: Icons.arrow_forward_rounded,
+                              label: bn ? 'পরের ধাপ' : 'Next step',
                             )
                           else ...[
                             Card(
