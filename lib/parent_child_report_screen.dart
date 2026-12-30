@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class ParentChildReportScreen extends StatefulWidget {
-  const ParentChildReportScreen({super.key, required this.child});
+  const ParentChildReportScreen({super.key, required this.child, this.isBangla = true});
+  final bool isBangla;
   final Map<String, dynamic> child;
 
   @override
@@ -18,7 +19,7 @@ class _ParentChildReportScreenState extends State<ParentChildReportScreen> {
   List<Map<String, dynamic>> dailyRows = [];
   List<Map<String, dynamic>> earnedRewardRows = [];
 
-  bool get bn => widget.child['preferred_language'] != 'en';
+  bool get bn => widget.isBangla;
 
   String localized(dynamic value, String language) {
     if (value is Map) return (value[language] ?? '').toString();
