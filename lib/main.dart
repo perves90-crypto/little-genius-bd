@@ -527,7 +527,7 @@ class _ParentPinScreenState extends State<ParentPinScreen> {
 
   Future<void> createPin() async {
     final pin = pinController.text;
-    if (!RegExp(r'^\\d{6}$').hasMatch(pin)) { showError('৬ সংখ্যার PIN লিখুন।'); return; }
+    if (!RegExp(r'^\d{6}).hasMatch(pin)) { showError('৬ সংখ্যার PIN লিখুন।'); return; }
     if (pin != confirmController.text) { showError('দুইটি PIN মিলছে না।'); return; }
     setState(() { busy = true; errorText = null; });
     try {
@@ -563,6 +563,339 @@ class _ParentPinScreenState extends State<ParentPinScreen> {
     final current = currentController.text;
     final next = newController.text;
     if (!RegExp(r'^\\d{6}$').hasMatch(current) || !RegExp(r'^\\d{6}$').hasMatch(next)) {
+      showError('বর্তমান ও নতুন PIN—দুটিই ৬ সংখ্যার হতে হবে।'); return;
+    }
+    if (next != confirmController.text) { showError('নতুন PIN ও নিশ্চিতকরণ PIN মিলছে না।'); return; }
+    setState(() { busy = true; errorText = null; });
+    try {
+      final ok = await supabase.rpc('change_parent_pin', params: {'p_current_pin': current, 'p_new_pin': next});
+      if (ok != true) { showError('বর্তমান PIN সঠিক নয় অথবা PIN পরিবর্তন করা যায়নি।'); return; }
+      parentPinSessionToken = null;
+      parentPinSessionExpiresAt = null;
+      await unlockWith(next);
+      if (mounted) {
+        currentController.clear(); newController.clear(); confirmController.clear();
+      }
+    } catch (_) { showError('PIN পরিবর্তন করা যায়নি। আবার চেষ্টা করুন।'); }
+    finally { if (mounted) setState(() => busy = false); }
+  }
+
+  Widget pinField(TextEditingController controller, String label) => TextField(
+    controller: controller, keyboardType: TextInputType.number, maxLength: 6,
+    obscureText: true, decoration: InputDecoration(labelText: label, prefixIcon: const Icon(Icons.password_rounded)),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Parent Security PIN')),
+      body: SafeArea(child: loading
+        ? const Center(child: CircularProgressIndicator())
+        : ListView(padding: const EdgeInsets.all(22), children: [
+          const Icon(Icons.shield_lock_rounded, size: 64, color: Color(0xFF635BDA)),
+          const SizedBox(height: 14),
+          Text(unlocked ? 'অভিভাবক নিরাপত্তা' : (pinExists ? 'অভিভাবক PIN দিয়ে আনলক করুন' : '৬ সংখ্যার Parent PIN তৈরি করুন'),
+            textAlign: TextAlign.center, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 8),
+          Text(unlocked
+            ? 'এই ডিভাইসের বর্তমান অ্যাপ সেশনে PIN যাচাই হয়েছে। সার্ভার-সাইড PIN session ১০ মিনিটে শেষ হবে।'
+            : 'Parent Settings, account ও payment-এর মতো অভিভাবক-নিয়ন্ত্রিত অংশের জন্য PIN ব্যবহার করুন।',
+            textAlign: TextAlign.center),
+          const SizedBox(height: 22),
+          if (!unlocked && !pinExists) ...[
+            pinField(pinController, 'নতুন ৬ সংখ্যার PIN'),
+            pinField(confirmController, 'PIN আবার লিখুন'),
+            FilledButton(onPressed: busy ? null : createPin, child: Text(busy ? 'অপেক্ষা করুন…' : 'PIN তৈরি করুন')),
+          ] else if (!unlocked) ...[
+            pinField(pinController, '৬ সংখ্যার Parent PIN'),
+            FilledButton(onPressed: busy ? null : verifyPin, child: Text(busy ? 'যাচাই হচ্ছে…' : 'আনলক করুন')),
+          ] else if (changing) ...[
+            pinField(currentController, 'বর্তমান PIN'),
+            pinField(newController, 'নতুন ৬ সংখ্যার PIN'),
+            pinField(confirmController, 'নতুন PIN নিশ্চিত করুন'),
+            FilledButton(onPressed: busy ? null : changePin, child: Text(busy ? 'সংরক্ষণ হচ্ছে…' : 'PIN পরিবর্তন করুন')),
+            TextButton(onPressed: () => setState(() { changing = false; errorText = null; }), child: const Text('ফিরে যান')),
+          ] else ...[
+            Card(elevation: 0, child: const ListTile(
+              leading: Icon(Icons.verified_user_rounded, color: Colors.green),
+              title: Text('PIN যাচাই সফল'),
+              subtitle: Text('Session token শুধু অ্যাপের মেমোরিতে রাখা হয়েছে।'),
+            )),
+            OutlinedButton.icon(onPressed: () => setState(() { changing = true; confirmController.clear(); }),
+              icon: const Icon(Icons.password_rounded), label: const Text('PIN পরিবর্তন করুন')),
+            const Text('নোট: এখনো Parent Settings বা Payment-এর কোনো সংবেদনশীল backend action এই token দিয়ে চালু করা হয়নি। সেগুলো যুক্ত করার সময় server-এ token যাচাই বাধ্যতামূলক হবে।',
+              style: TextStyle(fontSize: 12, height: 1.5)),
+          ],
+          if (errorText != null) Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Text(errorText!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+          ),
+        ])),
+    );
+  }
+}
+).hasMatch(pin)) { showError('৬ সংখ্যার PIN লিখুন।'); return; }
+    if (pin != confirmController.text) { showError('দুইটি PIN মিলছে না।'); return; }
+    setState(() { busy = true; errorText = null; });
+    try {
+      await supabase.rpc('set_parent_pin', params: {'p_new_pin': pin});
+      await unlockWith(pin);
+      if (mounted) setState(() => pinExists = true);
+    } catch (e) {
+      showError('PIN তৈরি করা যায়নি। আগে PIN তৈরি থাকলে বর্তমান PIN দিয়ে আনলক করুন।');
+    } finally { if (mounted) setState(() => busy = false); }
+  }
+
+  Future<void> unlockWith(String pin) async {
+    final token = await supabase.rpc('verify_parent_pin_session', params: {'p_pin': pin});
+    if (token is! String || token.isEmpty) {
+      showError('PIN সঠিক নয় অথবা সাময়িকভাবে লক হয়েছে। আবার চেষ্টা করুন।');
+      return;
+    }
+    parentPinSessionToken = token;
+    parentPinSessionExpiresAt = DateTime.now().add(const Duration(minutes: 10));
+    if (mounted) setState(() { unlocked = true; changing = false; errorText = null; });
+  }
+
+  Future<void> verifyPin() async {
+    final pin = pinController.text;
+    if (!RegExp(r'^\d{6}).hasMatch(pin)) { showError('৬ সংখ্যার PIN লিখুন।'); return; }
+    setState(() { busy = true; errorText = null; });
+    try { await unlockWith(pin); }
+    catch (_) { showError('PIN যাচাই করা যায়নি। আবার চেষ্টা করুন।'); }
+    finally { if (mounted) setState(() => busy = false); }
+  }
+
+  Future<void> changePin() async {
+    final current = currentController.text;
+    final next = newController.text;
+    if (!RegExp(r'^\\d{6}$').hasMatch(current) || !RegExp(r'^\\d{6}$').hasMatch(next)) {
+      showError('বর্তমান ও নতুন PIN—দুটিই ৬ সংখ্যার হতে হবে।'); return;
+    }
+    if (next != confirmController.text) { showError('নতুন PIN ও নিশ্চিতকরণ PIN মিলছে না।'); return; }
+    setState(() { busy = true; errorText = null; });
+    try {
+      final ok = await supabase.rpc('change_parent_pin', params: {'p_current_pin': current, 'p_new_pin': next});
+      if (ok != true) { showError('বর্তমান PIN সঠিক নয় অথবা PIN পরিবর্তন করা যায়নি।'); return; }
+      parentPinSessionToken = null;
+      parentPinSessionExpiresAt = null;
+      await unlockWith(next);
+      if (mounted) {
+        currentController.clear(); newController.clear(); confirmController.clear();
+      }
+    } catch (_) { showError('PIN পরিবর্তন করা যায়নি। আবার চেষ্টা করুন।'); }
+    finally { if (mounted) setState(() => busy = false); }
+  }
+
+  Widget pinField(TextEditingController controller, String label) => TextField(
+    controller: controller, keyboardType: TextInputType.number, maxLength: 6,
+    obscureText: true, decoration: InputDecoration(labelText: label, prefixIcon: const Icon(Icons.password_rounded)),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Parent Security PIN')),
+      body: SafeArea(child: loading
+        ? const Center(child: CircularProgressIndicator())
+        : ListView(padding: const EdgeInsets.all(22), children: [
+          const Icon(Icons.shield_lock_rounded, size: 64, color: Color(0xFF635BDA)),
+          const SizedBox(height: 14),
+          Text(unlocked ? 'অভিভাবক নিরাপত্তা' : (pinExists ? 'অভিভাবক PIN দিয়ে আনলক করুন' : '৬ সংখ্যার Parent PIN তৈরি করুন'),
+            textAlign: TextAlign.center, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 8),
+          Text(unlocked
+            ? 'এই ডিভাইসের বর্তমান অ্যাপ সেশনে PIN যাচাই হয়েছে। সার্ভার-সাইড PIN session ১০ মিনিটে শেষ হবে।'
+            : 'Parent Settings, account ও payment-এর মতো অভিভাবক-নিয়ন্ত্রিত অংশের জন্য PIN ব্যবহার করুন।',
+            textAlign: TextAlign.center),
+          const SizedBox(height: 22),
+          if (!unlocked && !pinExists) ...[
+            pinField(pinController, 'নতুন ৬ সংখ্যার PIN'),
+            pinField(confirmController, 'PIN আবার লিখুন'),
+            FilledButton(onPressed: busy ? null : createPin, child: Text(busy ? 'অপেক্ষা করুন…' : 'PIN তৈরি করুন')),
+          ] else if (!unlocked) ...[
+            pinField(pinController, '৬ সংখ্যার Parent PIN'),
+            FilledButton(onPressed: busy ? null : verifyPin, child: Text(busy ? 'যাচাই হচ্ছে…' : 'আনলক করুন')),
+          ] else if (changing) ...[
+            pinField(currentController, 'বর্তমান PIN'),
+            pinField(newController, 'নতুন ৬ সংখ্যার PIN'),
+            pinField(confirmController, 'নতুন PIN নিশ্চিত করুন'),
+            FilledButton(onPressed: busy ? null : changePin, child: Text(busy ? 'সংরক্ষণ হচ্ছে…' : 'PIN পরিবর্তন করুন')),
+            TextButton(onPressed: () => setState(() { changing = false; errorText = null; }), child: const Text('ফিরে যান')),
+          ] else ...[
+            Card(elevation: 0, child: const ListTile(
+              leading: Icon(Icons.verified_user_rounded, color: Colors.green),
+              title: Text('PIN যাচাই সফল'),
+              subtitle: Text('Session token শুধু অ্যাপের মেমোরিতে রাখা হয়েছে।'),
+            )),
+            OutlinedButton.icon(onPressed: () => setState(() { changing = true; confirmController.clear(); }),
+              icon: const Icon(Icons.password_rounded), label: const Text('PIN পরিবর্তন করুন')),
+            const Text('নোট: এখনো Parent Settings বা Payment-এর কোনো সংবেদনশীল backend action এই token দিয়ে চালু করা হয়নি। সেগুলো যুক্ত করার সময় server-এ token যাচাই বাধ্যতামূলক হবে।',
+              style: TextStyle(fontSize: 12, height: 1.5)),
+          ],
+          if (errorText != null) Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Text(errorText!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+          ),
+        ])),
+    );
+  }
+}
+).hasMatch(pin)) { showError('৬ সংখ্যার PIN লিখুন।'); return; }
+    setState(() { busy = true; errorText = null; });
+    try { await unlockWith(pin); }
+    catch (_) { showError('PIN যাচাই করা যায়নি। আবার চেষ্টা করুন।'); }
+    finally { if (mounted) setState(() => busy = false); }
+  }
+
+  Future<void> changePin() async {
+    final current = currentController.text;
+    final next = newController.text;
+    if (!RegExp(r'^\d{6}).hasMatch(current) || !RegExp(r'^\\d{6}$').hasMatch(next)) {
+      showError('বর্তমান ও নতুন PIN—দুটিই ৬ সংখ্যার হতে হবে।'); return;
+    }
+    if (next != confirmController.text) { showError('নতুন PIN ও নিশ্চিতকরণ PIN মিলছে না।'); return; }
+    setState(() { busy = true; errorText = null; });
+    try {
+      final ok = await supabase.rpc('change_parent_pin', params: {'p_current_pin': current, 'p_new_pin': next});
+      if (ok != true) { showError('বর্তমান PIN সঠিক নয় অথবা PIN পরিবর্তন করা যায়নি।'); return; }
+      parentPinSessionToken = null;
+      parentPinSessionExpiresAt = null;
+      await unlockWith(next);
+      if (mounted) {
+        currentController.clear(); newController.clear(); confirmController.clear();
+      }
+    } catch (_) { showError('PIN পরিবর্তন করা যায়নি। আবার চেষ্টা করুন।'); }
+    finally { if (mounted) setState(() => busy = false); }
+  }
+
+  Widget pinField(TextEditingController controller, String label) => TextField(
+    controller: controller, keyboardType: TextInputType.number, maxLength: 6,
+    obscureText: true, decoration: InputDecoration(labelText: label, prefixIcon: const Icon(Icons.password_rounded)),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Parent Security PIN')),
+      body: SafeArea(child: loading
+        ? const Center(child: CircularProgressIndicator())
+        : ListView(padding: const EdgeInsets.all(22), children: [
+          const Icon(Icons.shield_lock_rounded, size: 64, color: Color(0xFF635BDA)),
+          const SizedBox(height: 14),
+          Text(unlocked ? 'অভিভাবক নিরাপত্তা' : (pinExists ? 'অভিভাবক PIN দিয়ে আনলক করুন' : '৬ সংখ্যার Parent PIN তৈরি করুন'),
+            textAlign: TextAlign.center, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 8),
+          Text(unlocked
+            ? 'এই ডিভাইসের বর্তমান অ্যাপ সেশনে PIN যাচাই হয়েছে। সার্ভার-সাইড PIN session ১০ মিনিটে শেষ হবে।'
+            : 'Parent Settings, account ও payment-এর মতো অভিভাবক-নিয়ন্ত্রিত অংশের জন্য PIN ব্যবহার করুন।',
+            textAlign: TextAlign.center),
+          const SizedBox(height: 22),
+          if (!unlocked && !pinExists) ...[
+            pinField(pinController, 'নতুন ৬ সংখ্যার PIN'),
+            pinField(confirmController, 'PIN আবার লিখুন'),
+            FilledButton(onPressed: busy ? null : createPin, child: Text(busy ? 'অপেক্ষা করুন…' : 'PIN তৈরি করুন')),
+          ] else if (!unlocked) ...[
+            pinField(pinController, '৬ সংখ্যার Parent PIN'),
+            FilledButton(onPressed: busy ? null : verifyPin, child: Text(busy ? 'যাচাই হচ্ছে…' : 'আনলক করুন')),
+          ] else if (changing) ...[
+            pinField(currentController, 'বর্তমান PIN'),
+            pinField(newController, 'নতুন ৬ সংখ্যার PIN'),
+            pinField(confirmController, 'নতুন PIN নিশ্চিত করুন'),
+            FilledButton(onPressed: busy ? null : changePin, child: Text(busy ? 'সংরক্ষণ হচ্ছে…' : 'PIN পরিবর্তন করুন')),
+            TextButton(onPressed: () => setState(() { changing = false; errorText = null; }), child: const Text('ফিরে যান')),
+          ] else ...[
+            Card(elevation: 0, child: const ListTile(
+              leading: Icon(Icons.verified_user_rounded, color: Colors.green),
+              title: Text('PIN যাচাই সফল'),
+              subtitle: Text('Session token শুধু অ্যাপের মেমোরিতে রাখা হয়েছে।'),
+            )),
+            OutlinedButton.icon(onPressed: () => setState(() { changing = true; confirmController.clear(); }),
+              icon: const Icon(Icons.password_rounded), label: const Text('PIN পরিবর্তন করুন')),
+            const Text('নোট: এখনো Parent Settings বা Payment-এর কোনো সংবেদনশীল backend action এই token দিয়ে চালু করা হয়নি। সেগুলো যুক্ত করার সময় server-এ token যাচাই বাধ্যতামূলক হবে।',
+              style: TextStyle(fontSize: 12, height: 1.5)),
+          ],
+          if (errorText != null) Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Text(errorText!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+          ),
+        ])),
+    );
+  }
+}
+).hasMatch(current) || !RegExp(r'^\d{6}).hasMatch(next)) {
+      showError('বর্তমান ও নতুন PIN—দুটিই ৬ সংখ্যার হতে হবে।'); return;
+    }
+    if (next != confirmController.text) { showError('নতুন PIN ও নিশ্চিতকরণ PIN মিলছে না।'); return; }
+    setState(() { busy = true; errorText = null; });
+    try {
+      final ok = await supabase.rpc('change_parent_pin', params: {'p_current_pin': current, 'p_new_pin': next});
+      if (ok != true) { showError('বর্তমান PIN সঠিক নয় অথবা PIN পরিবর্তন করা যায়নি।'); return; }
+      parentPinSessionToken = null;
+      parentPinSessionExpiresAt = null;
+      await unlockWith(next);
+      if (mounted) {
+        currentController.clear(); newController.clear(); confirmController.clear();
+      }
+    } catch (_) { showError('PIN পরিবর্তন করা যায়নি। আবার চেষ্টা করুন।'); }
+    finally { if (mounted) setState(() => busy = false); }
+  }
+
+  Widget pinField(TextEditingController controller, String label) => TextField(
+    controller: controller, keyboardType: TextInputType.number, maxLength: 6,
+    obscureText: true, decoration: InputDecoration(labelText: label, prefixIcon: const Icon(Icons.password_rounded)),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Parent Security PIN')),
+      body: SafeArea(child: loading
+        ? const Center(child: CircularProgressIndicator())
+        : ListView(padding: const EdgeInsets.all(22), children: [
+          const Icon(Icons.shield_lock_rounded, size: 64, color: Color(0xFF635BDA)),
+          const SizedBox(height: 14),
+          Text(unlocked ? 'অভিভাবক নিরাপত্তা' : (pinExists ? 'অভিভাবক PIN দিয়ে আনলক করুন' : '৬ সংখ্যার Parent PIN তৈরি করুন'),
+            textAlign: TextAlign.center, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 8),
+          Text(unlocked
+            ? 'এই ডিভাইসের বর্তমান অ্যাপ সেশনে PIN যাচাই হয়েছে। সার্ভার-সাইড PIN session ১০ মিনিটে শেষ হবে।'
+            : 'Parent Settings, account ও payment-এর মতো অভিভাবক-নিয়ন্ত্রিত অংশের জন্য PIN ব্যবহার করুন।',
+            textAlign: TextAlign.center),
+          const SizedBox(height: 22),
+          if (!unlocked && !pinExists) ...[
+            pinField(pinController, 'নতুন ৬ সংখ্যার PIN'),
+            pinField(confirmController, 'PIN আবার লিখুন'),
+            FilledButton(onPressed: busy ? null : createPin, child: Text(busy ? 'অপেক্ষা করুন…' : 'PIN তৈরি করুন')),
+          ] else if (!unlocked) ...[
+            pinField(pinController, '৬ সংখ্যার Parent PIN'),
+            FilledButton(onPressed: busy ? null : verifyPin, child: Text(busy ? 'যাচাই হচ্ছে…' : 'আনলক করুন')),
+          ] else if (changing) ...[
+            pinField(currentController, 'বর্তমান PIN'),
+            pinField(newController, 'নতুন ৬ সংখ্যার PIN'),
+            pinField(confirmController, 'নতুন PIN নিশ্চিত করুন'),
+            FilledButton(onPressed: busy ? null : changePin, child: Text(busy ? 'সংরক্ষণ হচ্ছে…' : 'PIN পরিবর্তন করুন')),
+            TextButton(onPressed: () => setState(() { changing = false; errorText = null; }), child: const Text('ফিরে যান')),
+          ] else ...[
+            Card(elevation: 0, child: const ListTile(
+              leading: Icon(Icons.verified_user_rounded, color: Colors.green),
+              title: Text('PIN যাচাই সফল'),
+              subtitle: Text('Session token শুধু অ্যাপের মেমোরিতে রাখা হয়েছে।'),
+            )),
+            OutlinedButton.icon(onPressed: () => setState(() { changing = true; confirmController.clear(); }),
+              icon: const Icon(Icons.password_rounded), label: const Text('PIN পরিবর্তন করুন')),
+            const Text('নোট: এখনো Parent Settings বা Payment-এর কোনো সংবেদনশীল backend action এই token দিয়ে চালু করা হয়নি। সেগুলো যুক্ত করার সময় server-এ token যাচাই বাধ্যতামূলক হবে।',
+              style: TextStyle(fontSize: 12, height: 1.5)),
+          ],
+          if (errorText != null) Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Text(errorText!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+          ),
+        ])),
+    );
+  }
+}
+).hasMatch(next)) {
       showError('বর্তমান ও নতুন PIN—দুটিই ৬ সংখ্যার হতে হবে।'); return;
     }
     if (next != confirmController.text) { showError('নতুন PIN ও নিশ্চিতকরণ PIN মিলছে না।'); return; }
