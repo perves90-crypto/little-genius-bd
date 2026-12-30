@@ -85,14 +85,6 @@ class _ParentAuthScreenState extends State<ParentAuthScreen> {
       message(copy('ইমেইল ঠিকানা লিখুন।', 'Enter your email address.'), error: true);
       return;
     }
-    if (usePhone) {
-      if (!RegExp(r'^\+?[0-9]{10,15}$').hasMatch(identifier.replaceAll(RegExp(r'[\s-]'), ''))) {
-        message(copy('সঠিক মোবাইল নম্বর লিখুন।', 'Enter a valid mobile number.'), error: true);
-        return;
-      }
-      await sendPhoneOtp();
-      return;
-    }
     if (isRegister && password.length < 8) {
       message(copy('পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।', 'Password must be at least 8 characters.'), error: true);
       return;
