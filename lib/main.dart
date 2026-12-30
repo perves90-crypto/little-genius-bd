@@ -250,8 +250,8 @@ class _ParentAuthScreenState extends State<ParentAuthScreen> {
 }
 
 const Map<String, IconData> childAvatars = {
-  'apple': Icons.apple_rounded, 'bear': Icons.pets_rounded,
-  'cat': Icons.catching_pokemon_rounded, 'dog': Icons.cruelty_free_rounded,
+  'apple': Icons.eco_rounded, 'bear': Icons.pets_rounded,
+  'cat': Icons.catching_pokemon_rounded, 'dog': Icons.pets_rounded,
   'elephant': Icons.emoji_nature_rounded, 'fox': Icons.toys_rounded,
   'lion': Icons.pets_rounded, 'monkey': Icons.face_rounded,
   'panda': Icons.cruelty_free_rounded, 'rabbit': Icons.forest_rounded,
