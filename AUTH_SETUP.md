@@ -1,44 +1,24 @@
-# Authentication provider setup
+# Authentication setup
 
-The Flutter client offers three parent sign-in methods:
-
-1. Email + password (Supabase Auth)
-2. WhatsApp one-time password (OTP)
-3. Facebook OAuth
-
-The client code is committed, but external provider credentials and callback configuration must be completed before these methods work end-to-end.
+Little Genius BD Phase 1 uses **Email + Password** for parent accounts. This is the selected free-first authentication method.
 
 ## Email + password
 - Supabase Dashboard → Authentication → Sign In / Providers → Email.
-- Enable Email provider and choose whether email confirmation is required.
-- Configure production SMTP before public launch; default mail delivery is restricted for production use.
-- Configure the app's password recovery/deep-link route before enabling password recovery in production.
+- Enable the Email provider.
+- Decide whether email confirmation is required for the launch environment.
+- Supabase's default email sender is suitable for limited development/testing only. Configure a production SMTP provider before public launch; provider fees may apply.
+- Configure the password recovery redirect/deep link before production release.
+- Apply appropriate CAPTCHA and rate limits before public launch.
 
-## WhatsApp OTP
-Supabase documents WhatsApp OTP support only with Twilio or Twilio Verify.
-- Supabase Dashboard → Authentication → Sign In / Providers → Phone.
-- Enable Phone provider.
-- Configure a supported Twilio/Twilio Verify SMS provider and WhatsApp channel/template as required by the provider.
-- Confirm the WhatsApp sender/template and destination country support with the provider.
-- Set conservative OTP rate limits and CAPTCHA before public launch.
-- Provider fees may apply. No paid provider has been purchased or enabled by this repository change.
+## Deferred (not enabled in this phase)
+- WhatsApp OTP: deferred because a supported messaging provider may charge fees.
+- Facebook Login: deferred to a later phase; Meta app credentials and OAuth callback configuration will be needed.
+- No paid OTP, SMTP, or social-login provider has been purchased or enabled by this code change.
 
-## Facebook Login
-- Create/configure a Facebook app in Meta for Developers and enable the Facebook Login product.
-- In Supabase Dashboard → Authentication → Sign In / Providers → Facebook, enable Facebook and enter the Facebook App ID and App Secret.
-- Add the Supabase Auth callback URL shown in the Supabase Facebook provider configuration to the Facebook app's Valid OAuth Redirect URIs.
-- Add `io.supabase.flutter://login-callback/` to Supabase Auth's allowed redirect URLs.
-- Configure Android intent filters for the same URI scheme in the generated Flutter Android project, then test OAuth return on a physical device.
-- Keep the Facebook App Secret only in Supabase provider settings. Never place it in Flutter source, GitHub, or the APK.
-
-## Android OAuth deep link
-When the Flutter Android project scaffold is generated, add an intent filter to the MainActivity in `android/app/src/main/AndroidManifest.xml` for:
-- scheme: `io.supabase.flutter`
-- host: `login-callback`
-
-Do not add an intent filter to an application that does not yet have the standard Flutter Android scaffold.
+## Android deep links
+Email confirmation and password recovery links need an app return route before production release. Add the Android intent filter only after the standard Flutter Android scaffold is generated, and configure the matching redirect URL in Supabase Auth.
 
 ## Verification status
-- Client code paths for email/password, WhatsApp OTP send/verify, and Facebook OAuth initiation are present.
-- This repository change does not configure external Meta/Twilio credentials or enable providers in Supabase.
-- End-to-end sign-in and Android deep-link return still need device testing.
+- Email/password sign-up, sign-in, and password-reset calls are present in the Flutter source.
+- Parent profile synchronization is implemented in the Supabase database trigger.
+- Supabase provider settings and real email delivery have not yet been end-to-end tested on an Android device.
