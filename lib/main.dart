@@ -249,35 +249,225 @@ class _ParentAuthScreenState extends State<ParentAuthScreen> {
   );
 }
 
-class ParentHomeScreen extends StatelessWidget {
-  const ParentHomeScreen({super.key});
+const Map<String, IconData> childAvatars = {
+  'apple': Icons.apple_rounded, 'bear': Icons.pets_rounded,
+  'cat': Icons.catching_pokemon_rounded, 'dog': Icons.cruelty_free_rounded,
+  'elephant': Icons.emoji_nature_rounded, 'fox': Icons.toys_rounded,
+  'lion': Icons.pets_rounded, 'monkey': Icons.face_rounded,
+  'panda': Icons.cruelty_free_rounded, 'rabbit': Icons.forest_rounded,
+  'tiger': Icons.pets_rounded, 'turtle': Icons.spa_rounded,
+};
 
+class ParentHomeScreen extends StatefulWidget {
+  const ParentHomeScreen({super.key});
+  @override
+  State<ParentHomeScreen> createState() => _ParentHomeScreenState();
+}
+class _ParentHomeScreenState extends State<ParentHomeScreen> {
+  bool loading = true;
+  List<Map<String, dynamic>> children = [];
+  @override
+  void initState() { super.initState(); loadChildren(); }
+  void notice(String value, {bool error = false}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value),
+      backgroundColor: error ? Theme.of(context).colorScheme.error : null));
+  }
+  Future<void> loadChildren() async {
+    setState(() => loading = true);
+    try {
+      final rows = await supabase.from('child_profiles')
+        .select('id, display_name, birth_date, age_years, avatar_key, preferred_language')
+        .eq('is_active', true).order('created_at');
+      if (mounted) setState(() => children = List<Map<String, dynamic>>.from(rows));
+    } on PostgrestException catch (e) { notice(e.message, error: true); }
+    catch (_) { notice('শিশুর প্রোফাইল লোড করা যায়নি।', error: true); }
+    finally { if (mounted) setState(() => loading = false); }
+  }
+  Future<void> addChild() async {
+    final done = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => const ChildProfileCreateScreen()));
+    if (done == true) loadChildren();
+  }
+  Future<void> signOut() async {
+    await supabase.auth.signOut();
+    if (!mounted) return;
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const ParentAuthScreen()), (_) => false);
+  }
   @override
   Widget build(BuildContext context) {
-    final user = supabase.auth.currentUser;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Little Genius BD'), actions: [
-        IconButton(
-          tooltip: 'Sign out',
-          onPressed: () async {
-            await supabase.auth.signOut();
-            if (context.mounted) Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const ParentAuthScreen()), (_) => false);
-          },
-          icon: const Icon(Icons.logout_rounded),
-        ),
-      ]),
-      body: Center(child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Icon(Icons.family_restroom_rounded, size: 64, color: Color(0xFF635BDA)),
-          const SizedBox(height: 16),
-          const Text('Parent account connected', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 8),
-          Text(user?.email ?? user?.phone ?? 'Parent', textAlign: TextAlign.center),
-          const SizedBox(height: 12),
-          const Text('Child profile creation is the next implementation step.', textAlign: TextAlign.center),
-        ]),
-      )),
+    final email = supabase.auth.currentUser?.email ?? 'Parent';
+    return Scaffold(appBar: AppBar(title: const Text('Little Genius BD'),
+      actions: [IconButton(onPressed: signOut, icon: const Icon(Icons.logout_rounded))]),
+      body: SafeArea(child: loading ? const Center(child: CircularProgressIndicator())
+        : RefreshIndicator(onRefresh: loadChildren, child: ListView(padding: const EdgeInsets.all(20),
+          children: [
+            const Icon(Icons.family_restroom_rounded, size: 58, color: Color(0xFF635BDA)),
+            const SizedBox(height: 12),
+            const Text('অভিভাবক ড্যাশবোর্ড', textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 23, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 5),
+            Text(email, textAlign: TextAlign.center),
+            const SizedBox(height: 24),
+            Text('শিশুর প্রোফাইল (' + children.length.toString() + ')',
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 12),
+            if (children.isEmpty) const Padding(padding: EdgeInsets.all(22),
+              child: Column(children: [
+                Icon(Icons.child_care_rounded, size: 48, color: Color(0xFF8B83E8)),
+                SizedBox(height: 10),
+                Text('এখনো কোনো শিশুর প্রোফাইল তৈরি হয়নি', textAlign: TextAlign.center),
+              ])),
+            ...children.map((child) => Card(elevation: 0, child: ListTile(
+              leading: CircleAvatar(backgroundColor: const Color(0xFFECEBFA),
+                child: Icon(childAvatars[child['avatar_key']] ?? Icons.face_rounded,
+                  color: const Color(0xFF635BDA))),
+              title: Text(child['display_name'] as String),
+              subtitle: Text((child['age_years'] ?? '—').toString() + ' বছর'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => ChildLearningHomeScreen(child: child)))))),
+            const SizedBox(height: 12),
+            FilledButton.icon(onPressed: addChild, icon: const Icon(Icons.add_rounded),
+              label: const Text('নতুন শিশুর প্রোফাইল তৈরি করুন'),
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54))),
+          ]))),
     );
   }
+}
+
+class ChildProfileCreateScreen extends StatefulWidget {
+  const ChildProfileCreateScreen({super.key});
+  @override
+  State<ChildProfileCreateScreen> createState() => _ChildProfileCreateScreenState();
+}
+class _ChildProfileCreateScreenState extends State<ChildProfileCreateScreen> {
+  final nameController = TextEditingController();
+  DateTime? birthDate;
+  String avatar = 'panda';
+  String language = 'bn';
+  bool saving = false;
+  @override
+  void dispose() { nameController.dispose(); super.dispose(); }
+  int ageOn(DateTime date) {
+    final now = DateTime.now();
+    var age = now.year - date.year;
+    if (now.month < date.month || (now.month == date.month && now.day < date.day)) age--;
+    return age;
+  }
+  Future<void> chooseDate() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(context: context,
+      initialDate: birthDate ?? DateTime(now.year - 5, now.month, now.day),
+      firstDate: DateTime(now.year - 10, 1, 1),
+      lastDate: DateTime(now.year - 2, 12, 31),
+      helpText: 'শিশুর জন্মতারিখ নির্বাচন করুন');
+    if (picked != null) setState(() => birthDate = picked);
+  }
+  Future<void> save() async {
+    final name = nameController.text.trim();
+    if (name.isEmpty || name.length > 60 || birthDate == null ||
+        ageOn(birthDate!) < 2 || ageOn(birthDate!) > 10) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('নাম দিন এবং শিশুর বয়স ২ থেকে ১০ বছরের মধ্যে নির্বাচন করুন।')));
+      return;
+    }
+    final parentId = supabase.auth.currentUser?.id;
+    if (parentId == null) return;
+    setState(() => saving = true);
+    try {
+      final date = birthDate!;
+      final dateText = date.year.toString().padLeft(4, '0') + '-' +
+        date.month.toString().padLeft(2, '0') + '-' + date.day.toString().padLeft(2, '0');
+      await supabase.from('child_profiles').insert({
+        'parent_id': parentId, 'display_name': name, 'birth_date': dateText,
+        'avatar_key': avatar, 'preferred_language': language, 'is_active': true,
+      });
+      if (!mounted) return;
+      Navigator.of(context).pop(true);
+    } on PostgrestException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(e.message), backgroundColor: Theme.of(context).colorScheme.error));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('প্রোফাইল তৈরি করা যায়নি। আবার চেষ্টা করুন।')));
+    } finally { if (mounted) setState(() => saving = false); }
+  }
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(appBar: AppBar(title: const Text('শিশুর প্রোফাইল তৈরি করুন')),
+      body: SafeArea(child: ListView(padding: const EdgeInsets.all(20), children: [
+        const Text('শিশুর তথ্য দিন', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 16),
+        TextField(controller: nameController, maxLength: 60,
+          decoration: const InputDecoration(labelText: 'শিশুর নাম', hintText: 'যেমন: আয়ান',
+            prefixIcon: Icon(Icons.person_outline_rounded))),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(onPressed: chooseDate, icon: const Icon(Icons.calendar_month_rounded),
+          label: Text(birthDate == null ? 'জন্মতারিখ নির্বাচন করুন' :
+            birthDate!.day.toString() + '/' + birthDate!.month.toString() + '/' +
+            birthDate!.year.toString() + ' • বয়স ' + ageOn(birthDate!).toString() + ' বছর')),
+        const SizedBox(height: 20),
+        const Text('Avatar নির্বাচন করুন', style: TextStyle(fontWeight: FontWeight.w800)),
+        const SizedBox(height: 10),
+        Wrap(spacing: 10, runSpacing: 10, children: childAvatars.entries.map((entry) {
+          final selected = avatar == entry.key;
+          return InkWell(onTap: () => setState(() => avatar = entry.key),
+            child: Container(width: 56, height: 56,
+              decoration: BoxDecoration(color: selected ? const Color(0xFFE2DFFF) : Colors.white,
+                borderRadius: BorderRadius.circular(15),
+                border: Border.all(color: selected ? const Color(0xFF635BDA) : const Color(0xFFE5E4F2),
+                  width: selected ? 2 : 1)),
+              child: Icon(entry.value, color: const Color(0xFF635BDA))));
+        }).toList()),
+        const SizedBox(height: 20),
+        const Text('শেখার ভাষা', style: TextStyle(fontWeight: FontWeight.w800)),
+        const SizedBox(height: 10),
+        SegmentedButton<String>(segments: const [
+          ButtonSegment(value: 'bn', label: Text('বাংলা')),
+          ButtonSegment(value: 'en', label: Text('English'))],
+          selected: {language}, showSelectedIcon: false,
+          onSelectionChanged: (v) => setState(() => language = v.first)),
+        const SizedBox(height: 26),
+        FilledButton(onPressed: saving ? null : save,
+          child: saving ? const CircularProgressIndicator() : const Text('প্রোফাইল সংরক্ষণ করুন'),
+          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54))),
+      ])));
+  }
+}
+
+class ChildLearningHomeScreen extends StatelessWidget {
+  const ChildLearningHomeScreen({super.key, required this.child});
+  final Map<String, dynamic> child;
+  @override
+  Widget build(BuildContext context) {
+    final name = child['display_name'] as String? ?? 'বন্ধু';
+    return Scaffold(appBar: AppBar(title: const Text('Little Genius BD')),
+      body: ListView(padding: const EdgeInsets.all(22), children: [
+        CircleAvatar(radius: 42, backgroundColor: const Color(0xFFECEBFA),
+          child: Icon(childAvatars[child['avatar_key']] ?? Icons.face_rounded,
+            size: 46, color: const Color(0xFF635BDA))),
+        const SizedBox(height: 14),
+        Text('হ্যালো, ' + name + '!', textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 24),
+        const _LearningTile(icon: Icons.menu_book_rounded, title: 'বাংলা', subtitle: 'অক্ষর ও শব্দ শিখি'),
+        const _LearningTile(icon: Icons.translate_rounded, title: 'English', subtitle: 'Letters and words'),
+        const _LearningTile(icon: Icons.calculate_rounded, title: 'গণিত', subtitle: 'সংখ্যা ও হিসাব'),
+        const _LearningTile(icon: Icons.extension_rounded, title: 'শিক্ষামূলক গেম', subtitle: 'খেলতে খেলতে শিখি'),
+        const SizedBox(height: 14),
+        const Text('শেখার বিষয়গুলো পরবর্তী ধাপে যুক্ত করা হবে।', textAlign: TextAlign.center),
+      ]));
+  }
+}
+class _LearningTile extends StatelessWidget {
+  const _LearningTile({required this.icon, required this.title, required this.subtitle});
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  @override
+  Widget build(BuildContext context) => Card(elevation: 0,
+    child: ListTile(leading: CircleAvatar(child: Icon(icon)),
+      title: Text(title), subtitle: Text(subtitle)));
 }
