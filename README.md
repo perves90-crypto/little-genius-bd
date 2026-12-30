@@ -64,3 +64,16 @@ The Flutter client uses the project's publishable key only. Never place a Supaba
 - Includes subject-wise completed lesson counts, recent lesson activity, and the latest 30 quiz attempts.
 - Report data is currently empty in the project database because no parent/child test accounts or learning activity have been created yet.
 - Flutter analyzer, Android build, and authenticated end-to-end report testing remain pending.
+
+
+## Daily Learning Goal & Reward System
+
+- Each child profile has a default daily learning target of 15 minutes (configurable range in the database: 5–120 minutes).
+- A protected server-side quiz submission records the time spent against the Bangladesh calendar date in `daily_learning_activity`.
+- Child Learning Home displays today's minutes against the daily target with a progress indicator.
+- Reward catalog seeded with four badges: First Lesson, Five Lessons, Ten Lessons, and First Daily Goal.
+- Badge awards are performed server-side and are idempotent; client users cannot insert or update daily activity or reward awards directly.
+- Child reward reads remain restricted by existing parent-owned child RLS policies. Daily activity has a parent-owned child SELECT policy and no client write grants.
+- The First Daily Goal badge is a one-time achievement; recurring daily streak rewards are not implemented yet.
+- Current lesson time is counted when a quiz is successfully submitted. Lessons without a quiz submission do not currently add to daily-goal time.
+- Database changes were applied directly through Supabase SQL execution; a checked-in migration file and authenticated end-to-end test remain pending.
