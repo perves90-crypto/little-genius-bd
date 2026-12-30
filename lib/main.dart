@@ -622,7 +622,7 @@ class _ChildLearningHomeScreenState extends State<ChildLearningHomeScreen> {
                         ClipRRect(borderRadius: BorderRadius.circular(20),
                           child: LinearProgressIndicator(
                             minHeight: 11,
-                            value: (todayLearningSeconds / (dailyGoalMinutes * 60)).clamp(0.0, 1.0),
+                            value: (todayLearningSeconds / (dailyGoalMinutes * 60)).clamp(0.0, 1.0).toDouble(),
                             backgroundColor: Colors.white,
                             color: todayLearningSeconds >= dailyGoalMinutes * 60 ? Colors.green : const Color(0xFFE6A52E),
                           )),
