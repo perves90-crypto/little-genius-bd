@@ -604,8 +604,11 @@ class _ChildLearningHomeScreenState extends State<ChildLearningHomeScreen> {
                           maxLines: 2, overflow: TextOverflow.ellipsis),
                         isThreeLine: true,
                         trailing: const Icon(Icons.chevron_right_rounded),
-                        onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                          builder: (_) => SubjectSkillScreen(subject: subject, skills: subjectSkills, isBangla: bn, childId: widget.child['id'].toString()))),
+                        onTap: () async {
+                          await Navigator.of(context).push(MaterialPageRoute(
+                            builder: (_) => SubjectSkillScreen(subject: subject, skills: subjectSkills, isBangla: bn, childId: widget.child['id'].toString())));
+                          if (mounted) loadCurriculum();
+                        },
                       ),
                     );
                   }),
