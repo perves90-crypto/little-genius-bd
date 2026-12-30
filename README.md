@@ -4,6 +4,8 @@ A bilingual Bangla + English learning app for children aged 2–10, built with F
 
 ## Phase 1 foundation
 
+- Android build pipeline: Flutter analyzer and test fixes are being validated in the latest workflow run.
+
 - Flutter app entry point with Supabase initialization.
 - Parent registration, email/password sign-in, and password reset.
 - Parent dashboard with multiple child profiles.
