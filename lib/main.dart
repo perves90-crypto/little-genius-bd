@@ -860,12 +860,15 @@ class _SkillLevelScreenState extends State<SkillLevelScreen> {
 
 
 class ParentPinScreen extends StatefulWidget {
-  const ParentPinScreen({super.key});
+  const ParentPinScreen({super.key, this.isBangla = true});
+  final bool isBangla;
   @override
   State<ParentPinScreen> createState() => _ParentPinScreenState();
 }
 
 class _ParentPinScreenState extends State<ParentPinScreen> {
+  bool get bn => widget.isBangla;
+  String copy(String bangla, String english) => bn ? bangla : english;
   final pinController = TextEditingController();
   final confirmController = TextEditingController();
   final currentController = TextEditingController();
@@ -965,13 +968,13 @@ class _ParentPinScreenState extends State<ParentPinScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Parent Security PIN')),
+      appBar: AppBar(title: Text(copy('অভিভাবক নিরাপত্তা PIN', 'Parent Security PIN'))),
       body: SafeArea(child: loading
         ? const Center(child: CircularProgressIndicator())
         : ListView(padding: const EdgeInsets.all(22), children: [
           const Icon(Icons.lock_outline_rounded, size: 64, color: Color(0xFF635BDA)),
           const SizedBox(height: 14),
-          Text(unlocked ? 'অভিভাবক নিরাপত্তা' : (pinExists ? 'অভিভাবক PIN দিয়ে আনলক করুন' : '৬ সংখ্যার Parent PIN তৈরি করুন'),
+          Text(unlocked ? copy('অভিভাবক নিরাপত্তা', 'Parent Security') : (pinExists ? copy('অভিভাবক PIN দিয়ে আনলক করুন', 'Unlock with Parent PIN') : copy('৬ সংখ্যার Parent PIN তৈরি করুন', 'Create a 6-digit Parent PIN')),
             textAlign: TextAlign.center, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
           const SizedBox(height: 8),
           Text(unlocked
@@ -980,26 +983,26 @@ class _ParentPinScreenState extends State<ParentPinScreen> {
             textAlign: TextAlign.center),
           const SizedBox(height: 22),
           if (!unlocked && !pinExists) ...[
-            pinField(pinController, 'নতুন ৬ সংখ্যার PIN'),
-            pinField(confirmController, 'PIN আবার লিখুন'),
-            FilledButton(onPressed: busy ? null : createPin, child: Text(busy ? 'অপেক্ষা করুন…' : 'PIN তৈরি করুন')),
+            pinField(pinController, copy('নতুন ৬ সংখ্যার PIN', 'New 6-digit PIN')),
+            pinField(confirmController, copy('PIN আবার লিখুন', 'Confirm PIN')),
+            FilledButton(onPressed: busy ? null : createPin, child: Text(busy ? copy('অপেক্ষা করুন…', 'Please wait…') : copy('PIN তৈরি করুন', 'Create PIN'))),
           ] else if (!unlocked) ...[
-            pinField(pinController, '৬ সংখ্যার Parent PIN'),
-            FilledButton(onPressed: busy ? null : verifyPin, child: Text(busy ? 'যাচাই হচ্ছে…' : 'আনলক করুন')),
+            pinField(pinController, copy('৬ সংখ্যার Parent PIN', '6-digit Parent PIN')),
+            FilledButton(onPressed: busy ? null : verifyPin, child: Text(busy ? copy('যাচাই হচ্ছে…', 'Verifying…') : copy('আনলক করুন', 'Unlock'))),
           ] else if (changing) ...[
-            pinField(currentController, 'বর্তমান PIN'),
-            pinField(newController, 'নতুন ৬ সংখ্যার PIN'),
-            pinField(confirmController, 'নতুন PIN নিশ্চিত করুন'),
-            FilledButton(onPressed: busy ? null : changePin, child: Text(busy ? 'সংরক্ষণ হচ্ছে…' : 'PIN পরিবর্তন করুন')),
-            TextButton(onPressed: () => setState(() { changing = false; errorText = null; }), child: const Text('ফিরে যান')),
+            pinField(currentController, copy('বর্তমান PIN', 'Current PIN')),
+            pinField(newController, copy('নতুন ৬ সংখ্যার PIN', 'New 6-digit PIN')),
+            pinField(confirmController, copy('নতুন PIN নিশ্চিত করুন', 'Confirm new PIN')),
+            FilledButton(onPressed: busy ? null : changePin, child: Text(busy ? copy('সংরক্ষণ হচ্ছে…', 'Saving…') : copy('PIN পরিবর্তন করুন', 'Change PIN'))),
+            TextButton(onPressed: () => setState(() { changing = false; errorText = null; }), child: Text(copy('ফিরে যান', 'Back'))),
           ] else ...[
             Card(elevation: 0, child: const ListTile(
               leading: Icon(Icons.verified_user_rounded, color: Colors.green),
-              title: Text('PIN যাচাই সফল'),
-              subtitle: Text('Session token শুধু অ্যাপের মেমোরিতে রাখা হয়েছে।'),
+              title: Text(copy('PIN যাচাই সফল', 'PIN verified')),
+              subtitle: Text(copy('Session token শুধু অ্যাপের মেমোরিতে রাখা হয়েছে।', 'The session token is stored in app memory only.')),
             )),
             OutlinedButton.icon(onPressed: () => setState(() { changing = true; confirmController.clear(); }),
-              icon: const Icon(Icons.password_rounded), label: const Text('PIN পরিবর্তন করুন')),
+              icon: const Icon(Icons.password_rounded), label: Text(copy('PIN পরিবর্তন করুন', 'Change PIN'))),
             const Text('নোট: এখনো Parent Settings বা Payment-এর কোনো সংবেদনশীল backend action এই token দিয়ে চালু করা হয়নি। সেগুলো যুক্ত করার সময় server-এ token যাচাই বাধ্যতামূলক হবে।',
               style: TextStyle(fontSize: 12, height: 1.5)),
           ],
