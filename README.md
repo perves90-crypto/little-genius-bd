@@ -54,3 +54,13 @@ The Flutter client uses the project's publishable key only. Never place a Supaba
 - Completed lesson count and total learning time are displayed in the child learning home.
 - Quiz types beyond single-choice, detailed parent reports, audio playback, and offline lesson caching are not implemented yet.
 - Flutter analyzer, Android build, and physical-device testing have not yet been run.
+
+
+## Parent child-wise learning reports
+
+- Parent dashboard child profiles now include a dedicated learning-report action.
+- The report reads only the selected parent's child data through existing Row Level Security policies.
+- Summary metrics include completed lessons, learning minutes, quiz attempts, and weighted quiz score rate.
+- Includes subject-wise completed lesson counts, recent lesson activity, and the latest 30 quiz attempts.
+- Report data is currently empty in the project database because no parent/child test accounts or learning activity have been created yet.
+- Flutter analyzer, Android build, and authenticated end-to-end report testing remain pending.
