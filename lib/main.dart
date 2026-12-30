@@ -209,7 +209,6 @@ class _ParentAuthScreenState extends State<ParentAuthScreen> {
                     ),
                     if (!isRegister) Align(alignment: Alignment.centerRight, child: TextButton(onPressed: busy ? null : resetPassword, child: Text(copy('পাসওয়ার্ড ভুলে গেছেন?', 'Forgot password?')))),
                   ],
-                ],
                 const SizedBox(height: 18),
                 FilledButton(
                   onPressed: busy ? null : submit,
@@ -944,7 +943,7 @@ class _ParentPinScreenState extends State<ParentPinScreen> {
       body: SafeArea(child: loading
         ? const Center(child: CircularProgressIndicator())
         : ListView(padding: const EdgeInsets.all(22), children: [
-          const Icon(Icons.shield_lock_rounded, size: 64, color: Color(0xFF635BDA)),
+          const Icon(Icons.lock_outline_rounded, size: 64, color: Color(0xFF635BDA)),
           const SizedBox(height: 14),
           Text(unlocked ? 'অভিভাবক নিরাপত্তা' : (pinExists ? 'অভিভাবক PIN দিয়ে আনলক করুন' : '৬ সংখ্যার Parent PIN তৈরি করুন'),
             textAlign: TextAlign.center, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
