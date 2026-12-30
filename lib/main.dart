@@ -283,7 +283,7 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
     setState(() => loading = true);
     try {
       final rows = await supabase.from('child_profiles')
-        .select('id, display_name, birth_date, age_years, avatar_key, preferred_language')
+        .select('id, display_name, birth_date, age_years, avatar_key, preferred_language, daily_goal_minutes')
         .eq('is_active', true).order('created_at');
       if (mounted) setState(() => children = List<Map<String, dynamic>>.from(rows));
     } on PostgrestException catch (e) { notice(e.message, error: true); }
@@ -467,6 +467,9 @@ class _ChildLearningHomeScreenState extends State<ChildLearningHomeScreen> {
   List<Map<String, dynamic>> skills = [];
   int completedLessons = 0;
   int totalLearningSeconds = 0;
+  int todayLearningSeconds = 0;
+  int dailyGoalMinutes = 15;
+  List<Map<String, dynamic>> earnedRewards = [];
 
   int? get childAge {
     final value = widget.child['age_years'];
@@ -501,12 +504,25 @@ class _ChildLearningHomeScreenState extends State<ChildLearningHomeScreen> {
       final completed = progress.where((row) => row['status'] == 'completed').length;
       final seconds = progress.fold<int>(0, (sum, row) =>
         sum + ((row['time_spent_seconds'] as num?)?.toInt() ?? 0));
+      final now = DateTime.now();
+      final today = '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+      final todayRows = await supabase.from('daily_learning_activity')
+        .select('time_spent_seconds, completed_lessons')
+        .eq('child_id', widget.child['id']).eq('activity_date', today).limit(1);
+      final todaySeconds = todayRows.isEmpty ? 0 :
+        ((todayRows.first['time_spent_seconds'] as num?)?.toInt() ?? 0);
+      final rewardsRows = await supabase.from('child_rewards')
+        .select('awarded_at, rewards(code, title_bn, title_en, icon_key, points)')
+        .eq('child_id', widget.child['id']).order('awarded_at', ascending: false);
       if (!mounted) return;
       setState(() {
         ageLevel = selectedLevel;
         skills = List<Map<String, dynamic>>.from(rows);
         completedLessons = completed;
         totalLearningSeconds = seconds;
+        todayLearningSeconds = todaySeconds;
+        dailyGoalMinutes = ((widget.child['daily_goal_minutes'] as num?)?.toInt() ?? 15);
+        earnedRewards = List<Map<String, dynamic>>.from(rewardsRows);
         loading = false;
       });
     } catch (e) {
@@ -587,6 +603,74 @@ class _ChildLearningHomeScreenState extends State<ChildLearningHomeScreen> {
                       ]),
                     ),
                   ),
+                  const SizedBox(height: 12),
+                  Card(
+                    elevation: 0,
+                    color: const Color(0xFFFFF7E5),
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Row(children: [
+                          const Icon(Icons.flag_rounded, color: Color(0xFFE39A20)),
+                          const SizedBox(width: 8),
+                          Expanded(child: Text(bn ? 'আজকের শেখার লক্ষ্য' : 'Today’s learning goal',
+                            style: const TextStyle(fontWeight: FontWeight.w900))),
+                          Text('${(todayLearningSeconds ~/ 60)} / $dailyGoalMinutes min',
+                            style: const TextStyle(fontWeight: FontWeight.w800)),
+                        ]),
+                        const SizedBox(height: 10),
+                        ClipRRect(borderRadius: BorderRadius.circular(20),
+                          child: LinearProgressIndicator(
+                            minHeight: 11,
+                            value: (todayLearningSeconds / (dailyGoalMinutes * 60)).clamp(0.0, 1.0),
+                            backgroundColor: Colors.white,
+                            color: todayLearningSeconds >= dailyGoalMinutes * 60 ? Colors.green : const Color(0xFFE6A52E),
+                          )),
+                        const SizedBox(height: 7),
+                        Text(todayLearningSeconds >= dailyGoalMinutes * 60
+                          ? (bn ? 'দারুণ! আজকের লক্ষ্য পূরণ হয়েছে।' : 'Great! Today’s goal is complete.')
+                          : (bn ? 'প্রতিদিন $dailyGoalMinutes মিনিট শেখার চেষ্টা করো।' : 'Try to learn for $dailyGoalMinutes minutes every day.'),
+                          style: const TextStyle(fontSize: 12)),
+                      ]),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Card(elevation: 0, child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Row(children: [
+                      const Icon(Icons.stars_rounded, color: Color(0xFFE6A52E), size: 30),
+                      const SizedBox(width: 10),
+                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(bn ? 'তোমার অর্জন' : 'Your achievements',
+                          style: const TextStyle(fontWeight: FontWeight.w900)),
+                        Text('${earnedRewards.fold<int>(0, (sum, item) {
+                          final reward = item['rewards'];
+                          return sum + (reward is Map ? ((reward['points'] as num?)?.toInt() ?? 0) : 0);
+                        })} ${bn ? 'স্টার পয়েন্ট' : 'star points'}',
+                          style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
+                      ])),
+                      Text(earnedRewards.length.toString(), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+                    ]),
+                  )),
+                  if (earnedRewards.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    SizedBox(height: 90, child: ListView(scrollDirection: Axis.horizontal, children:
+                      earnedRewards.map((item) {
+                        final reward = item['rewards'] is Map ? Map<String, dynamic>.from(item['rewards']) : <String, dynamic>{};
+                        return Container(width: 112, margin: const EdgeInsets.only(right: 8),
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(color: const Color(0xFFECEBFA), borderRadius: BorderRadius.circular(14)),
+                          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                            const Icon(Icons.workspace_premium_rounded, color: Color(0xFF635BDA), size: 24),
+                            const SizedBox(height: 4),
+                            Text((bn ? reward['title_bn'] : reward['title_en'])?.toString() ?? '',
+                              textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                          ]),
+                        );
+                      }).toList(),
+                    )),
+                  ],
                   const SizedBox(height: 22),
                   Text(bn ? 'আজ কী শিখবে?' : 'What will you learn today?',
                     style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
