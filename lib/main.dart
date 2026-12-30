@@ -273,9 +273,21 @@ class ParentHomeScreen extends StatefulWidget {
 }
 class _ParentHomeScreenState extends State<ParentHomeScreen> {
   bool loading = true;
+  bool parentBn = true;
   List<Map<String, dynamic>> children = [];
+  String copy(String bn, String en) => parentBn ? bn : en;
   @override
-  void initState() { super.initState(); loadChildren(); }
+  void initState() { super.initState(); loadParentLanguage(); loadChildren(); }
+  Future<void> loadParentLanguage() async {
+    final metadata = supabase.auth.currentUser?.userMetadata ?? {};
+    final language = metadata['parent_ui_language'] ?? metadata['preferred_language'];
+    if (mounted && (language == 'bn' || language == 'en')) setState(() => parentBn = language == 'bn');
+  }
+  Future<void> changeParentLanguage(bool bangla) async {
+    setState(() => parentBn = bangla);
+    try { await supabase.auth.updateUser(UserAttributes(data: {'parent_ui_language': bangla ? 'bn' : 'en'})); }
+    catch (_) { notice(copy('ভাষার পছন্দ সংরক্ষণ করা যায়নি।','Could not save the language preference.'), error: true); }
+  }
   void notice(String value, {bool error = false}) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value),
@@ -289,12 +301,12 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
         .eq('is_active', true).order('created_at');
       if (mounted) setState(() => children = List<Map<String, dynamic>>.from(rows));
     } on PostgrestException catch (e) { notice(e.message, error: true); }
-    catch (_) { notice('শিশুর প্রোফাইল লোড করা যায়নি।', error: true); }
+    catch (_) { notice(copy('শিশুর প্রোফাইল লোড করা যায়নি।', 'Could not load child profiles.'), error: true); }
     finally { if (mounted) setState(() => loading = false); }
   }
   Future<void> addChild() async {
     final done = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => const ChildProfileCreateScreen()));
+      MaterialPageRoute(builder: (_) => ChildProfileCreateScreen(isBangla: parentBn)));
     if (done == true) loadChildren();
   }
   Future<void> signOut() async {
@@ -310,7 +322,9 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
     final email = supabase.auth.currentUser?.email ?? 'Parent';
     return Scaffold(appBar: AppBar(title: const Text('Little Genius BD'),
       actions: [
-        IconButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ParentPinScreen())), icon: const Icon(Icons.lock_outline_rounded), tooltip: 'Parent Security'),
+        PopupMenuButton<bool>(tooltip: 'Language', onSelected: changeParentLanguage,
+          itemBuilder: (_) => const [PopupMenuItem(value: true, child: Text('বাংলা')), PopupMenuItem(value: false, child: Text('English'))], icon: const Icon(Icons.language_rounded)),
+        IconButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ParentPinScreen(isBangla: parentBn))), icon: const Icon(Icons.lock_outline_rounded), tooltip: copy('অভিভাবক নিরাপত্তা', 'Parent Security')),
         IconButton(onPressed: signOut, icon: const Icon(Icons.logout_rounded)),
       ]),
       body: SafeArea(child: loading ? const Center(child: CircularProgressIndicator())
@@ -318,48 +332,51 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
           children: [
             const Icon(Icons.family_restroom_rounded, size: 58, color: Color(0xFF635BDA)),
             const SizedBox(height: 12),
-            const Text('অভিভাবক ড্যাশবোর্ড', textAlign: TextAlign.center,
+            Text(copy('অভিভাবক ড্যাশবোর্ড', 'Parent Dashboard'), textAlign: TextAlign.center,
               style: TextStyle(fontSize: 23, fontWeight: FontWeight.w800)),
             const SizedBox(height: 5),
             Text(email, textAlign: TextAlign.center),
             const SizedBox(height: 24),
-            Text('শিশুর প্রোফাইল (' + children.length.toString() + ')',
+            Text(copy('শিশুর প্রোফাইল (', 'Child Profiles (') + children.length.toString() + ')',
               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
             const SizedBox(height: 12),
-            if (children.isEmpty) const Padding(padding: EdgeInsets.all(22),
+            if (children.isEmpty) Padding(padding: const EdgeInsets.all(22),
               child: Column(children: [
                 Icon(Icons.child_care_rounded, size: 48, color: Color(0xFF8B83E8)),
                 SizedBox(height: 10),
-                Text('এখনো কোনো শিশুর প্রোফাইল তৈরি হয়নি', textAlign: TextAlign.center),
+                Text(copy('এখনো কোনো শিশুর প্রোফাইল তৈরি হয়নি', 'No child profiles yet.'), textAlign: TextAlign.center),
               ])),
             ...children.map((child) => Card(elevation: 0, child: ListTile(
               leading: CircleAvatar(backgroundColor: const Color(0xFFECEBFA),
                 child: Icon(childAvatars[child['avatar_key']] ?? Icons.face_rounded,
                   color: const Color(0xFF635BDA))),
               title: Text(child['display_name'] as String),
-              subtitle: Text((child['age_years'] ?? '—').toString() + ' বছর'),
+              subtitle: Text((child['age_years'] ?? '—').toString() + (parentBn ? ' বছর' : ' years')),
               trailing: IconButton(
-                tooltip: 'শেখার রিপোর্ট',
+                tooltip: copy('শেখার রিপোর্ট', 'Learning report'),
                 icon: const Icon(Icons.analytics_outlined, color: Color(0xFF635BDA)),
                 onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => ParentChildReportScreen(child: child))),
+                  builder: (_) => ParentChildReportScreen(child: child, isBangla: parentBn))),
               ),
               onTap: () => Navigator.of(context).push(MaterialPageRoute(
                 builder: (_) => ChildLearningHomeScreen(child: child)))))),
             const SizedBox(height: 12),
             ThreeDLearningButton(onPressed: addChild, icon: Icons.add_rounded,
-              label: 'নতুন শিশুর প্রোফাইল তৈরি করুন', backgroundColor: const Color(0xFF635BDA)),
+              label: copy('নতুন শিশুর প্রোফাইল তৈরি করুন', 'Create child profile'), backgroundColor: const Color(0xFF635BDA)),
           ]))),
     );
   }
 }
 
 class ChildProfileCreateScreen extends StatefulWidget {
-  const ChildProfileCreateScreen({super.key});
+  const ChildProfileCreateScreen({super.key, this.isBangla = true});
+  final bool isBangla;
   @override
   State<ChildProfileCreateScreen> createState() => _ChildProfileCreateScreenState();
 }
 class _ChildProfileCreateScreenState extends State<ChildProfileCreateScreen> {
+  bool get bn => widget.isBangla;
+  String copy(String bangla, String english) => bn ? bangla : english;
   final nameController = TextEditingController();
   DateTime? birthDate;
   String avatar = 'panda';
@@ -379,15 +396,15 @@ class _ChildProfileCreateScreenState extends State<ChildProfileCreateScreen> {
       initialDate: birthDate ?? DateTime(now.year - 5, now.month, now.day),
       firstDate: DateTime(now.year - 10, 1, 1),
       lastDate: DateTime(now.year - 2, 12, 31),
-      helpText: 'শিশুর জন্মতারিখ নির্বাচন করুন');
+      helpText: copy('শিশুর জন্মতারিখ নির্বাচন করুন', 'Select child date of birth'));
     if (picked != null) setState(() => birthDate = picked);
   }
   Future<void> save() async {
     final name = nameController.text.trim();
     if (name.isEmpty || name.length > 60 || birthDate == null ||
         ageOn(birthDate!) < 2 || ageOn(birthDate!) > 10) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('নাম দিন এবং শিশুর বয়স ২ থেকে ১০ বছরের মধ্যে নির্বাচন করুন।')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(copy('নাম দিন এবং শিশুর বয়স ২ থেকে ১০ বছরের মধ্যে নির্বাচন করুন।', 'Enter a name and select an age between 2 and 10 years.'))));
       return;
     }
     final parentId = supabase.auth.currentUser?.id;
@@ -407,27 +424,27 @@ class _ChildProfileCreateScreenState extends State<ChildProfileCreateScreen> {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(e.message), backgroundColor: Theme.of(context).colorScheme.error));
     } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('প্রোফাইল তৈরি করা যায়নি। আবার চেষ্টা করুন।')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(copy('প্রোফাইল তৈরি করা যায়নি। আবার চেষ্টা করুন।', 'Could not create the profile. Please try again.'))));
     } finally { if (mounted) setState(() => saving = false); }
   }
   @override
   Widget build(BuildContext context) {
-    return Scaffold(appBar: AppBar(title: const Text('শিশুর প্রোফাইল তৈরি করুন')),
+    return Scaffold(appBar: AppBar(title: Text(copy('শিশুর প্রোফাইল তৈরি করুন', 'Create Child Profile'))),
       body: SafeArea(child: ListView(padding: const EdgeInsets.all(20), children: [
-        const Text('শিশুর তথ্য দিন', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+        Text(copy('শিশুর তথ্য দিন', 'Child Information'), style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
         const SizedBox(height: 16),
         TextField(controller: nameController, maxLength: 60,
-          decoration: const InputDecoration(labelText: 'শিশুর নাম', hintText: 'যেমন: আয়ান',
+          decoration: InputDecoration(labelText: copy('শিশুর নাম', 'Child name'), hintText: copy('যেমন: আয়ান', 'e.g. Ayan'),
             prefixIcon: Icon(Icons.person_outline_rounded))),
         const SizedBox(height: 12),
         ThreeDLearningButton(onPressed: chooseDate, icon: Icons.calendar_month_rounded,
           label: birthDate == null ? 'জন্মতারিখ নির্বাচন করুন' :
             birthDate!.day.toString() + '/' + birthDate!.month.toString() + '/' +
-            birthDate!.year.toString() + ' • বয়স ' + ageOn(birthDate!).toString() + ' বছর',
+            birthDate!.year.toString() + (bn ? ' • বয়স ' : ' • Age ') + ageOn(birthDate!).toString() + (bn ? ' বছর' : ' years'),
           backgroundColor: const Color(0xFF3986D8)),
         const SizedBox(height: 20),
-        const Text('Avatar নির্বাচন করুন', style: TextStyle(fontWeight: FontWeight.w800)),
+        Text(copy('Avatar নির্বাচন করুন', 'Choose an avatar'), style: TextStyle(fontWeight: FontWeight.w800)),
         const SizedBox(height: 10),
         Wrap(spacing: 10, runSpacing: 10, children: childAvatars.entries.map((entry) {
           final selected = avatar == entry.key;
@@ -445,7 +462,7 @@ class _ChildProfileCreateScreenState extends State<ChildProfileCreateScreen> {
               child: Icon(entry.value, color: const Color(0xFF635BDA)))));
         }).toList()),
         const SizedBox(height: 20),
-        const Text('শেখার ভাষা', style: TextStyle(fontWeight: FontWeight.w800)),
+        Text(copy('শেখার ভাষা', 'Learning language'), style: TextStyle(fontWeight: FontWeight.w800)),
         const SizedBox(height: 10),
         SegmentedButton<String>(segments: const [
           ButtonSegment(value: 'bn', label: Text('বাংলা')),
@@ -454,7 +471,7 @@ class _ChildProfileCreateScreenState extends State<ChildProfileCreateScreen> {
           onSelectionChanged: (v) => setState(() => language = v.first)),
         const SizedBox(height: 26),
         ThreeDLearningButton(onPressed: saving ? null : save, loading: saving,
-          icon: Icons.save_rounded, label: 'প্রোফাইল সংরক্ষণ করুন',
+          icon: Icons.save_rounded, label: copy('প্রোফাইল সংরক্ষণ করুন', 'Save Profile'),
           backgroundColor: const Color(0xFF239B72)),
       ])));
   }
@@ -684,7 +701,7 @@ class _ChildLearningHomeScreenState extends State<ChildLearningHomeScreen> {
                     style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
                   const SizedBox(height: 12),
                   if (skills.isEmpty)
-                    const Padding(padding: EdgeInsets.all(20), child: Text('এই স্তরে এখনো কোনো বিষয় যুক্ত হয়নি।', textAlign: TextAlign.center)),
+                    Padding(padding: const EdgeInsets.all(20), child: Text(bn ? 'এই স্তরে এখনো কোনো বিষয় যুক্ত হয়নি।' : 'No subjects have been added to this level yet.', textAlign: TextAlign.center)),
                   ..._groupSkills(skills).map((group) {
                     final subject = group['subject'] as Map<String, dynamic>;
                     final subjectSkills = group['skills'] as List<Map<String, dynamic>>;
@@ -843,12 +860,15 @@ class _SkillLevelScreenState extends State<SkillLevelScreen> {
 
 
 class ParentPinScreen extends StatefulWidget {
-  const ParentPinScreen({super.key});
+  const ParentPinScreen({super.key, this.isBangla = true});
+  final bool isBangla;
   @override
   State<ParentPinScreen> createState() => _ParentPinScreenState();
 }
 
 class _ParentPinScreenState extends State<ParentPinScreen> {
+  bool get bn => widget.isBangla;
+  String copy(String bangla, String english) => bn ? bangla : english;
   final pinController = TextEditingController();
   final confirmController = TextEditingController();
   final currentController = TextEditingController();
@@ -948,13 +968,13 @@ class _ParentPinScreenState extends State<ParentPinScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Parent Security PIN')),
+      appBar: AppBar(title: Text(copy('অভিভাবক নিরাপত্তা PIN', 'Parent Security PIN'))),
       body: SafeArea(child: loading
         ? const Center(child: CircularProgressIndicator())
         : ListView(padding: const EdgeInsets.all(22), children: [
           const Icon(Icons.lock_outline_rounded, size: 64, color: Color(0xFF635BDA)),
           const SizedBox(height: 14),
-          Text(unlocked ? 'অভিভাবক নিরাপত্তা' : (pinExists ? 'অভিভাবক PIN দিয়ে আনলক করুন' : '৬ সংখ্যার Parent PIN তৈরি করুন'),
+          Text(unlocked ? copy('অভিভাবক নিরাপত্তা', 'Parent Security') : (pinExists ? copy('অভিভাবক PIN দিয়ে আনলক করুন', 'Unlock with Parent PIN') : copy('৬ সংখ্যার Parent PIN তৈরি করুন', 'Create a 6-digit Parent PIN')),
             textAlign: TextAlign.center, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
           const SizedBox(height: 8),
           Text(unlocked
@@ -963,26 +983,26 @@ class _ParentPinScreenState extends State<ParentPinScreen> {
             textAlign: TextAlign.center),
           const SizedBox(height: 22),
           if (!unlocked && !pinExists) ...[
-            pinField(pinController, 'নতুন ৬ সংখ্যার PIN'),
-            pinField(confirmController, 'PIN আবার লিখুন'),
-            FilledButton(onPressed: busy ? null : createPin, child: Text(busy ? 'অপেক্ষা করুন…' : 'PIN তৈরি করুন')),
+            pinField(pinController, copy('নতুন ৬ সংখ্যার PIN', 'New 6-digit PIN')),
+            pinField(confirmController, copy('PIN আবার লিখুন', 'Confirm PIN')),
+            FilledButton(onPressed: busy ? null : createPin, child: Text(busy ? copy('অপেক্ষা করুন…', 'Please wait…') : copy('PIN তৈরি করুন', 'Create PIN'))),
           ] else if (!unlocked) ...[
-            pinField(pinController, '৬ সংখ্যার Parent PIN'),
-            FilledButton(onPressed: busy ? null : verifyPin, child: Text(busy ? 'যাচাই হচ্ছে…' : 'আনলক করুন')),
+            pinField(pinController, copy('৬ সংখ্যার Parent PIN', '6-digit Parent PIN')),
+            FilledButton(onPressed: busy ? null : verifyPin, child: Text(busy ? copy('যাচাই হচ্ছে…', 'Verifying…') : copy('আনলক করুন', 'Unlock'))),
           ] else if (changing) ...[
-            pinField(currentController, 'বর্তমান PIN'),
-            pinField(newController, 'নতুন ৬ সংখ্যার PIN'),
-            pinField(confirmController, 'নতুন PIN নিশ্চিত করুন'),
-            FilledButton(onPressed: busy ? null : changePin, child: Text(busy ? 'সংরক্ষণ হচ্ছে…' : 'PIN পরিবর্তন করুন')),
-            TextButton(onPressed: () => setState(() { changing = false; errorText = null; }), child: const Text('ফিরে যান')),
+            pinField(currentController, copy('বর্তমান PIN', 'Current PIN')),
+            pinField(newController, copy('নতুন ৬ সংখ্যার PIN', 'New 6-digit PIN')),
+            pinField(confirmController, copy('নতুন PIN নিশ্চিত করুন', 'Confirm new PIN')),
+            FilledButton(onPressed: busy ? null : changePin, child: Text(busy ? copy('সংরক্ষণ হচ্ছে…', 'Saving…') : copy('PIN পরিবর্তন করুন', 'Change PIN'))),
+            TextButton(onPressed: () => setState(() { changing = false; errorText = null; }), child: Text(copy('ফিরে যান', 'Back'))),
           ] else ...[
-            Card(elevation: 0, child: const ListTile(
-              leading: Icon(Icons.verified_user_rounded, color: Colors.green),
-              title: Text('PIN যাচাই সফল'),
-              subtitle: Text('Session token শুধু অ্যাপের মেমোরিতে রাখা হয়েছে।'),
+            Card(elevation: 0, child: ListTile(
+              leading: const Icon(Icons.verified_user_rounded, color: Colors.green),
+              title: Text(copy('PIN যাচাই সফল', 'PIN verified')),
+              subtitle: Text(copy('Session token শুধু অ্যাপের মেমোরিতে রাখা হয়েছে।', 'The session token is stored in app memory only.')),
             )),
             OutlinedButton.icon(onPressed: () => setState(() { changing = true; confirmController.clear(); }),
-              icon: const Icon(Icons.password_rounded), label: const Text('PIN পরিবর্তন করুন')),
+              icon: const Icon(Icons.password_rounded), label: Text(copy('PIN পরিবর্তন করুন', 'Change PIN'))),
             const Text('নোট: এখনো Parent Settings বা Payment-এর কোনো সংবেদনশীল backend action এই token দিয়ে চালু করা হয়নি। সেগুলো যুক্ত করার সময় server-এ token যাচাই বাধ্যতামূলক হবে।',
               style: TextStyle(fontSize: 12, height: 1.5)),
           ],
