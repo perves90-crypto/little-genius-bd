@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'interactive_lesson_screen.dart';
+import 'parent_child_report_screen.dart';
 
 const supabaseUrl = 'https://bmpbymvoallbqpkgsgpp.supabase.co';
 const supabasePublishableKey = 'sb_publishable_JHSrQwTaD7Uk9Ja0vpTUUw_DlIH4n4E';
@@ -335,7 +336,12 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
                   color: const Color(0xFF635BDA))),
               title: Text(child['display_name'] as String),
               subtitle: Text((child['age_years'] ?? '—').toString() + ' বছর'),
-              trailing: const Icon(Icons.chevron_right_rounded),
+              trailing: IconButton(
+                tooltip: 'শেখার রিপোর্ট',
+                icon: const Icon(Icons.analytics_outlined, color: Color(0xFF635BDA)),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => ParentChildReportScreen(child: child))),
+              ),
               onTap: () => Navigator.of(context).push(MaterialPageRoute(
                 builder: (_) => ChildLearningHomeScreen(child: child)))))),
             const SizedBox(height: 12),
