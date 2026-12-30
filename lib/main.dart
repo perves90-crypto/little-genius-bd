@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'interactive_lesson_screen.dart';
 import 'parent_child_report_screen.dart';
+import 'widgets/three_d_learning_button.dart';
 
 const supabaseUrl = 'https://bmpbymvoallbqpkgsgpp.supabase.co';
 const supabasePublishableKey = 'sb_publishable_JHSrQwTaD7Uk9Ja0vpTUUw_DlIH4n4E';
@@ -346,9 +347,8 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
               onTap: () => Navigator.of(context).push(MaterialPageRoute(
                 builder: (_) => ChildLearningHomeScreen(child: child)))))),
             const SizedBox(height: 12),
-            FilledButton.icon(onPressed: addChild, icon: const Icon(Icons.add_rounded),
-              label: const Text('নতুন শিশুর প্রোফাইল তৈরি করুন'),
-              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54))),
+            ThreeDLearningButton(onPressed: addChild, icon: Icons.add_rounded,
+              label: 'নতুন শিশুর প্রোফাইল তৈরি করুন', backgroundColor: const Color(0xFF635BDA)),
           ]))),
     );
   }
@@ -421,22 +421,28 @@ class _ChildProfileCreateScreenState extends State<ChildProfileCreateScreen> {
           decoration: const InputDecoration(labelText: 'শিশুর নাম', hintText: 'যেমন: আয়ান',
             prefixIcon: Icon(Icons.person_outline_rounded))),
         const SizedBox(height: 12),
-        OutlinedButton.icon(onPressed: chooseDate, icon: const Icon(Icons.calendar_month_rounded),
-          label: Text(birthDate == null ? 'জন্মতারিখ নির্বাচন করুন' :
+        ThreeDLearningButton(onPressed: chooseDate, icon: Icons.calendar_month_rounded,
+          label: birthDate == null ? 'জন্মতারিখ নির্বাচন করুন' :
             birthDate!.day.toString() + '/' + birthDate!.month.toString() + '/' +
-            birthDate!.year.toString() + ' • বয়স ' + ageOn(birthDate!).toString() + ' বছর')),
+            birthDate!.year.toString() + ' • বয়স ' + ageOn(birthDate!).toString() + ' বছর',
+          backgroundColor: const Color(0xFF3986D8)),
         const SizedBox(height: 20),
         const Text('Avatar নির্বাচন করুন', style: TextStyle(fontWeight: FontWeight.w800)),
         const SizedBox(height: 10),
         Wrap(spacing: 10, runSpacing: 10, children: childAvatars.entries.map((entry) {
           final selected = avatar == entry.key;
-          return InkWell(onTap: () => setState(() => avatar = entry.key),
-            child: Container(width: 56, height: 56,
-              decoration: BoxDecoration(color: selected ? const Color(0xFFE2DFFF) : Colors.white,
+          return Material(color: Colors.transparent, child: InkWell(
+            borderRadius: BorderRadius.circular(15),
+            onTap: () => setState(() => avatar = entry.key),
+            child: AnimatedContainer(duration: const Duration(milliseconds: 160),
+              width: 56, height: 56,
+              decoration: BoxDecoration(
+                gradient: selected ? const LinearGradient(colors: [Color(0xFFE2DFFF), Color(0xFFC8C1FF)]) : null,
+                color: selected ? null : Colors.white,
                 borderRadius: BorderRadius.circular(15),
-                border: Border.all(color: selected ? const Color(0xFF635BDA) : const Color(0xFFE5E4F2),
-                  width: selected ? 2 : 1)),
-              child: Icon(entry.value, color: const Color(0xFF635BDA))));
+                border: Border.all(color: selected ? const Color(0xFF635BDA) : const Color(0xFFE5E4F2), width: selected ? 2 : 1),
+                boxShadow: [BoxShadow(color: Colors.black.withOpacity(selected ? .14 : .06), blurRadius: selected ? 8 : 4, offset: Offset(0, selected ? 4 : 2))]),
+              child: Icon(entry.value, color: const Color(0xFF635BDA)))));
         }).toList()),
         const SizedBox(height: 20),
         const Text('শেখার ভাষা', style: TextStyle(fontWeight: FontWeight.w800)),
@@ -447,9 +453,9 @@ class _ChildProfileCreateScreenState extends State<ChildProfileCreateScreen> {
           selected: {language}, showSelectedIcon: false,
           onSelectionChanged: (v) => setState(() => language = v.first)),
         const SizedBox(height: 26),
-        FilledButton(onPressed: saving ? null : save,
-          child: saving ? const CircularProgressIndicator() : const Text('প্রোফাইল সংরক্ষণ করুন'),
-          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54))),
+        ThreeDLearningButton(onPressed: saving ? null : save, loading: saving,
+          icon: Icons.save_rounded, label: 'প্রোফাইল সংরক্ষণ করুন',
+          backgroundColor: const Color(0xFF239B72)),
       ])));
   }
 }
@@ -567,7 +573,8 @@ class _ChildLearningHomeScreenState extends State<ChildLearningHomeScreen> {
                   const SizedBox(height: 12),
                   Text(error!, textAlign: TextAlign.center),
                   const SizedBox(height: 14),
-                  FilledButton.icon(onPressed: loadCurriculum, icon: const Icon(Icons.refresh), label: const Text('আবার চেষ্টা করুন')),
+                  ThreeDLearningButton(onPressed: loadCurriculum, icon: Icons.refresh_rounded,
+                    label: bn ? 'আবার চেষ্টা করো' : 'Try again', backgroundColor: const Color(0xFF3986D8)),
                 ])))
             : RefreshIndicator(onRefresh: loadCurriculum, child: ListView(
                 padding: const EdgeInsets.all(20),
@@ -748,7 +755,7 @@ class SubjectSkillScreen extends StatelessWidget {
         ...skills.map((skill) {
           final skillTitle = isBangla ? skill['title_bn'] : skill['title_en'];
           final objective = isBangla ? skill['learning_objective_bn'] : skill['learning_objective_en'];
-          return Card(elevation: 0, child: ListTile(
+          return Card(elevation: 3, shadowColor: const Color(0x33635BDA), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)), child: ListTile(
             leading: const CircleAvatar(child: Icon(Icons.lightbulb_outline_rounded)),
             title: Text(skillTitle?.toString() ?? ''),
             subtitle: Text(objective?.toString() ?? ''),
@@ -810,19 +817,19 @@ class _SkillLevelScreenState extends State<SkillLevelScreen> {
                 final level = step['level_code'].toString();
                 final icon = level == 'BEGINNER' ? Icons.looks_one_rounded
                   : level == 'INTERMEDIATE' ? Icons.looks_two_rounded : Icons.looks_3_rounded;
-                return Card(elevation: 0, child: ListTile(
+                return Card(elevation: 2, shadowColor: const Color(0x22635BDA), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)), child: ListTile(
                   leading: CircleAvatar(child: Icon(icon)),
                   title: Text((bn ? step['title_bn'] : step['title_en']).toString()),
                   subtitle: Text((bn ? step['success_criteria_bn'] : step['success_criteria_en']).toString()),
                 ));
               }),
               const SizedBox(height: 18),
-              FilledButton.icon(
+              ThreeDLearningButton(
                 onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                   builder: (_) => InteractiveLessonScreen(skill: widget.skill, isBangla: bn, childId: widget.childId))),
-                icon: const Icon(Icons.play_circle_fill_rounded),
-                label: Text(bn ? 'এই দক্ষতার পাঠ শুরু করো' : 'Start this skill lesson'),
-                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
+                icon: Icons.play_circle_fill_rounded,
+                label: bn ? 'এই দক্ষতার পাঠ শুরু করো' : 'Start this skill lesson',
+                backgroundColor: const Color(0xFF239B72),
               ),
               const SizedBox(height: 12),
               Text(bn

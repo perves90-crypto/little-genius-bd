@@ -185,13 +185,24 @@ class _InteractiveLessonScreenState extends State<InteractiveLessonScreen> {
             const SizedBox(height: 6),
             ...options.map((option) {
               final optionId = option['id'].toString();
-              return RadioListTile<String>(
-                value: optionId,
-                groupValue: answers[id],
-                onChanged: (value) => setState(() { if (value != null) answers[id] = value; }),
-                title: Text(localized(option)),
-                contentPadding: EdgeInsets.zero,
-                dense: true,
+              final selected = answers[id] == optionId;
+              return Card(
+                elevation: selected ? 4 : 2,
+                shadowColor: const Color(0x33635BDA),
+                margin: const EdgeInsets.symmetric(vertical: 4),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(15),
+                  side: BorderSide(color: selected ? const Color(0xFF635BDA) : const Color(0xFFE5E4F2), width: selected ? 2 : 1),
+                ),
+                child: RadioListTile<String>(
+                  value: optionId,
+                  groupValue: answers[id],
+                  onChanged: (value) => setState(() { if (value != null) answers[id] = value; }),
+                  title: Text(localized(option), style: const TextStyle(fontWeight: FontWeight.w700)),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+                  dense: false,
+                  activeColor: const Color(0xFF635BDA),
+                ),
               );
             }),
             const Divider(height: 20),
