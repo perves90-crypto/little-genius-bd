@@ -755,7 +755,7 @@ class SubjectSkillScreen extends StatelessWidget {
         ...skills.map((skill) {
           final skillTitle = isBangla ? skill['title_bn'] : skill['title_en'];
           final objective = isBangla ? skill['learning_objective_bn'] : skill['learning_objective_en'];
-          return Card(elevation: 0, child: ListTile(
+          return Card(elevation: 3, shadowColor: const Color(0x33635BDA), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)), child: ListTile(
             leading: const CircleAvatar(child: Icon(Icons.lightbulb_outline_rounded)),
             title: Text(skillTitle?.toString() ?? ''),
             subtitle: Text(objective?.toString() ?? ''),
@@ -817,7 +817,7 @@ class _SkillLevelScreenState extends State<SkillLevelScreen> {
                 final level = step['level_code'].toString();
                 final icon = level == 'BEGINNER' ? Icons.looks_one_rounded
                   : level == 'INTERMEDIATE' ? Icons.looks_two_rounded : Icons.looks_3_rounded;
-                return Card(elevation: 0, child: ListTile(
+                return Card(elevation: 2, shadowColor: const Color(0x22635BDA), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)), child: ListTile(
                   leading: CircleAvatar(child: Icon(icon)),
                   title: Text((bn ? step['title_bn'] : step['title_en']).toString()),
                   subtitle: Text((bn ? step['success_criteria_bn'] : step['success_criteria_en']).toString()),
