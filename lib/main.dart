@@ -108,6 +108,7 @@ class _ParentAuthScreenState extends State<ParentAuthScreen> {
           email: identifier,
           password: password,
           data: {'display_name': nameController.text.trim(), 'preferred_language': bn ? 'bn' : 'en'},
+          emailRedirectTo: 'littlegeniusbd://login-callback',
         );
         if (response.session != null) {
           openHome();
