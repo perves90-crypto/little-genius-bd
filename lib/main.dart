@@ -118,6 +118,7 @@ class _ParentAuthScreenState extends State<ParentAuthScreen> {
         }
       } else {
         await supabase.auth.signInWithPassword(email: identifier, password: password);
+        await supabase.auth.updateUser(UserAttributes(data: {'parent_ui_language': bn ? 'bn' : 'en'}));
         openHome();
       }
     } on AuthException catch (e) {
@@ -422,7 +423,7 @@ class _ChildProfileCreateScreenState extends State<ChildProfileCreateScreen> {
       Navigator.of(context).pop(true);
     } on PostgrestException catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(e.message), backgroundColor: Theme.of(context).colorScheme.error));
+        content: Text(copy('প্রোফাইল সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।', 'Could not save the profile. Please try again.')), backgroundColor: Theme.of(context).colorScheme.error));
     } catch (_) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(copy('প্রোফাইল তৈরি করা যায়নি। আবার চেষ্টা করুন।', 'Could not create the profile. Please try again.'))));
@@ -551,7 +552,7 @@ class _ChildLearningHomeScreenState extends State<ChildLearningHomeScreen> {
       });
     } catch (e) {
       if (!mounted) return;
-      setState(() { error = e.toString().replaceFirst('Exception: ', ''); loading = false; });
+      setState(() { error = widget.child['preferred_language'] == 'en' ? 'Could not load learning content. Please check your connection and try again.' : 'শেখার বিষয়বস্তু লোড করা যায়নি। ইন্টারনেট সংযোগ পরীক্ষা করে আবার চেষ্টা করো।'; loading = false; });
     }
   }
 
