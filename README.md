@@ -41,3 +41,13 @@ The Flutter client uses the project's publishable key only. Never place a Supaba
 - No Flutter build, analyzer, or physical-device test has been run yet.
 - Lesson delivery, quizzes, offline sync, parent reports, and subscriptions remain future work.
 - Configure production email delivery, redirect/deep links, CAPTCHA, and rate limits before public launch.
+
+
+## Interactive lesson pilot
+
+- Added a bilingual guided lesson screen that reads published lesson content from Supabase.
+- Added three free Foundation (ages 2–3) pilot lessons: Bangla vowels, English A/B, and counting 1–3.
+- Each lesson has Bangla and English content records and one stored quiz question.
+- Skill navigation now opens the matching published lesson for the child's age level and subject.
+- The current pilot is a guided learning flow; quiz answer validation, saved lesson progress, audio playback, and offline lesson caching are not implemented yet.
+- Flutter analyzer, Android build, and physical-device testing have not yet been run.
