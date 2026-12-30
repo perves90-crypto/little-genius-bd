@@ -7,8 +7,17 @@ A bilingual Bangla + English learning app for children aged 2–10, built with F
 - Flutter app entry point with Supabase initialization.
 - Parent registration, email/password sign-in, and password reset.
 - Parent dashboard with multiple child profiles.
-- Child profile creation and child learning-home placeholder.
+- Child profile creation and child learning home.
 - Supabase database foundation, parent/child ownership policies, curriculum skill mapping, and parent PIN security functions.
+
+## Age-based learning navigation
+
+- Child age selects one of four curriculum levels: Foundation (2–3), Early Learning (4–5), Primary Learning (6–7), or Advanced Learning (8–10).
+- The child dashboard loads only active skills mapped to that age level.
+- Skills are grouped under their subject; selecting a subject opens its skill list.
+- Selecting a skill shows its Beginner, Intermediate, and Advanced milestones and success criteria.
+- Current database seed contains 4 age levels, 11 subjects, 16 initial age-specific skill mappings, and 48 skill-level steps.
+- These are curriculum/navigation foundations, not finished lesson content. Interactive lessons, audio, games, quizzes, assessment, and progress recording are still to be built.
 
 ## Parent security PIN
 
@@ -30,5 +39,5 @@ The Flutter client uses the project's publishable key only. Never place a Supaba
 
 - The full Android platform scaffold and APK have not yet been generated.
 - No Flutter build, analyzer, or physical-device test has been run yet.
-- Child dashboard subject tiles are placeholders; lesson delivery, quizzes, offline sync, parent reports, and subscriptions remain future work.
+- Lesson delivery, quizzes, offline sync, parent reports, and subscriptions remain future work.
 - Configure production email delivery, redirect/deep links, CAPTCHA, and rate limits before public launch.
