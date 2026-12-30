@@ -39,6 +39,20 @@ jobs:
             flutter create --platforms=android --org bd.littlegenius --project-name little_genius_bd .
           fi
 
+      - name: Ensure Android internet permission for release builds
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          path = Path("android/app/src/main/AndroidManifest.xml")
+          manifest = path.read_text()
+          permission = '    <uses-permission android:name="android.permission.INTERNET"/>'
+          if "android.permission.INTERNET" not in manifest:
+              manifest = re.sub(r'(<manifest\\b[^>]*>)', r'\\1\\n' + permission, manifest, count=1)
+              path.write_text(manifest)
+          print("INTERNET permission is present in the main Android manifest.")
+          PY
+
       - name: Resolve dependencies
         run: flutter pub get
 
