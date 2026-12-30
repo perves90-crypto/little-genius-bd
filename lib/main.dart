@@ -47,16 +47,12 @@ class ParentAuthScreen extends StatefulWidget {
 class _ParentAuthScreenState extends State<ParentAuthScreen> {
   bool isRegister = false;
   bool useBangla = true;
-  bool usePhone = false;
-  bool useWhatsApp = true;
   bool obscurePassword = true;
   bool busy = false;
-  bool otpSent = false;
 
   final nameController = TextEditingController();
   final identifierController = TextEditingController();
   final passwordController = TextEditingController();
-  final otpController = TextEditingController();
 
   bool get bn => useBangla;
   String copy(String bangla, String english) => bn ? bangla : english;
@@ -66,7 +62,6 @@ class _ParentAuthScreenState extends State<ParentAuthScreen> {
     nameController.dispose();
     identifierController.dispose();
     passwordController.dispose();
-    otpController.dispose();
     super.dispose();
   }
 
@@ -78,14 +73,6 @@ class _ParentAuthScreenState extends State<ParentAuthScreen> {
     ));
   }
 
-  String normalizedPhone(String raw) {
-    final value = raw.replaceAll(RegExp(r'[^0-9+]'), '');
-    if (value.startsWith('+')) return value;
-    if (value.startsWith('880')) return '+$value';
-    if (value.startsWith('0')) return '+88$value';
-    return '+880$value';
-  }
-
   Future<void> submit() async {
     if (busy) return;
     final identifier = identifierController.text.trim();
@@ -95,7 +82,7 @@ class _ParentAuthScreenState extends State<ParentAuthScreen> {
       return;
     }
     if (identifier.isEmpty) {
-      message(copy('ইমেইল বা মোবাইল নম্বর লিখুন।', 'Enter your email or mobile number.'), error: true);
+      message(copy('ইমেইল ঠিকানা লিখুন।', 'Enter your email address.'), error: true);
       return;
     }
     if (usePhone) {
@@ -141,68 +128,9 @@ class _ParentAuthScreenState extends State<ParentAuthScreen> {
     }
   }
 
-  Future<void> sendPhoneOtp() async {
-    setState(() => busy = true);
-    try {
-      final phone = normalizedPhone(identifierController.text.trim());
-      await supabase.auth.signInWithOtp(
-        phone: phone,
-        channel: OtpChannel.whatsapp,
-        shouldCreateUser: isRegister,
-        data: isRegister
-            ? {'display_name': nameController.text.trim(), 'preferred_language': bn ? 'bn' : 'en'}
-            : null,
-      );
-      if (mounted) setState(() => otpSent = true);
-      message(copy('আপনার WhatsApp-এ OTP পাঠানো হয়েছে।', 'An OTP has been sent to your WhatsApp.'));
-    } on AuthException catch (e) {
-      message(e.message, error: true);
-    } catch (_) {
-      message(copy('OTP পাঠানো যায়নি। WhatsApp Provider সেটিংস যাচাই করুন।', 'Could not send OTP. Check WhatsApp provider configuration.'), error: true);
-    } finally {
-      if (mounted) setState(() => busy = false);
-    }
-  }
-
-  Future<void> verifyPhoneOtp() async {
-    final code = otpController.text.trim();
-    if (!RegExp(r'^\d{6}$').hasMatch(code)) {
-      message(copy('৬ সংখ্যার OTP লিখুন।', 'Enter the 6-digit OTP.'), error: true);
-      return;
-    }
-    setState(() => busy = true);
-    try {
-      await supabase.auth.verifyOTP(
-        phone: normalizedPhone(identifierController.text.trim()),
-        token: code,
-        type: OtpType.sms,
-      );
-      openHome();
-    } on AuthException catch (e) {
-      message(e.message, error: true);
-    } catch (_) {
-      message(copy('OTP যাচাই করা যায়নি। আবার চেষ্টা করুন।', 'OTP verification failed. Please try again.'), error: true);
-    } finally {
-      if (mounted) setState(() => busy = false);
-    }
-  }
-
-  Future<void> signInWithFacebook() async {
-    setState(() => busy = true);
-    try {
-      await supabase.auth.signInWithOAuth(OAuthProvider.facebook, redirectTo: 'io.supabase.flutter://login-callback/');
-    } on AuthException catch (e) {
-      message(e.message, error: true);
-    } catch (_) {
-      message(copy('Facebook Login শুরু করা যায়নি। Provider সেটিংস যাচাই করুন।', 'Could not start Facebook Login. Check provider configuration.'), error: true);
-    } finally {
-      if (mounted) setState(() => busy = false);
-    }
-  }
-
   Future<void> resetPassword() async {
     final email = identifierController.text.trim();
-    if (usePhone || email.isEmpty) {
+    if (email.isEmpty) {
       message(copy('আগে আপনার ইমেইল ঠিকানা লিখুন।', 'Enter your email address first.'), error: true);
       return;
     }
@@ -257,37 +185,24 @@ class _ParentAuthScreenState extends State<ParentAuthScreen> {
                   padding: const EdgeInsets.all(5),
                   decoration: BoxDecoration(color: const Color(0xFFECEBFA), borderRadius: BorderRadius.circular(17)),
                   child: Row(children: [
-                    _tab(copy('লগ ইন', 'Log in'), !isRegister, () => setState(() { isRegister = false; otpSent = false; })),
-                    _tab(copy('নতুন অ্যাকাউন্ট', 'Create account'), isRegister, () => setState(() { isRegister = true; otpSent = false; })),
+                    _tab(copy('লগ ইন', 'Log in'), !isRegister, () => setState(() { isRegister = false; })),
+                    _tab(copy('নতুন অ্যাকাউন্ট', 'Create account'), isRegister, () => setState(() { isRegister = true; })),
                   ]),
                 ),
                 const SizedBox(height: 24),
                 Text(
-                  otpSent ? copy('OTP যাচাই করুন', 'Verify your OTP') : (isRegister ? copy('অভিভাবক অ্যাকাউন্ট তৈরি করুন', 'Create a parent account') : copy('অভিভাবক হিসেবে প্রবেশ করুন', 'Parent sign in')),
+                  isRegister ? copy('অভিভাবক অ্যাকাউন্ট তৈরি করুন', 'Create a parent account') : copy('অভিভাবক হিসেবে প্রবেশ করুন', 'Parent sign in'),
                   style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(height: 7),
                 Text(copy('আপনার সন্তানের শেখার যাত্রা পরিচালনা করুন।', 'Manage your child’s learning journey.'), style: TextStyle(color: colors.onSurfaceVariant, fontSize: 13)),
-                if (isRegister && !otpSent) ...[
+                if (isRegister) ...[
                   const SizedBox(height: 20),
                   _field(nameController, copy('অভিভাবকের নাম', 'Parent name'), copy('আপনার পূর্ণ নাম', 'Your full name'), Icons.person_outline_rounded),
                 ],
-                if (!otpSent) ...[
-                  const SizedBox(height: 18),
-                  Text(copy('অ্যাকাউন্টের ধরন', 'Sign-in method'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-                  const SizedBox(height: 9),
-                  SegmentedButton<bool>(
-                    segments: [
-                      ButtonSegment(value: false, label: Text(copy('ইমেইল', 'Email')), icon: const Icon(Icons.mail_outline)),
-                      ButtonSegment(value: true, label: Text(copy('WhatsApp OTP', 'WhatsApp OTP')), icon: const Icon(Icons.chat_rounded)),
-                    ],
-                    selected: {usePhone},
-                    onSelectionChanged: (v) => setState(() { usePhone = v.first; otpSent = false; }),
-                    showSelectedIcon: false,
-                  ),
+                ...[
                   const SizedBox(height: 14),
-                  _field(identifierController, usePhone ? copy('WhatsApp নম্বর', 'WhatsApp number') : copy('ইমেইল ঠিকানা', 'Email address'), usePhone ? '01XXXXXXXXX' : 'name@example.com', usePhone ? Icons.chat_rounded : Icons.email_outlined, keyboard: usePhone ? TextInputType.phone : TextInputType.emailAddress),
-                  if (!usePhone) ...[
+                  _field(identifierController, copy('ইমেইল ঠিকানা', 'Email address'), 'name@example.com', Icons.email_outlined, keyboard: TextInputType.emailAddress),
                     const SizedBox(height: 16),
                     _field(passwordController, copy('পাসওয়ার্ড', 'Password'), copy('আপনার পাসওয়ার্ড লিখুন', 'Enter your password'), Icons.lock_outline_rounded, obscure: obscurePassword, suffix: IconButton(onPressed: () => setState(() => obscurePassword = !obscurePassword), icon: Icon(obscurePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined))),
                     if (isRegister) Padding(
@@ -296,28 +211,15 @@ class _ParentAuthScreenState extends State<ParentAuthScreen> {
                     ),
                     if (!isRegister) Align(alignment: Alignment.centerRight, child: TextButton(onPressed: busy ? null : resetPassword, child: Text(copy('পাসওয়ার্ড ভুলে গেছেন?', 'Forgot password?')))),
                   ],
-                ] else ...[
-                  const SizedBox(height: 18),
-                  _field(otpController, copy('৬ সংখ্যার OTP', '6-digit OTP'), '••••••', Icons.password_rounded, keyboard: TextInputType.number),
-                  Align(alignment: Alignment.centerRight, child: TextButton(onPressed: busy ? null : sendPhoneOtp, child: Text(copy('আবার OTP পাঠান', 'Resend OTP')))),
                 ],
                 const SizedBox(height: 18),
                 FilledButton(
-                  onPressed: busy ? null : (otpSent ? verifyPhoneOtp : submit),
+                  onPressed: busy ? null : submit,
                   style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(17))),
                   child: busy
                       ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
-                      : Text(otpSent ? copy('যাচাই করে প্রবেশ করুন', 'Verify and continue') : (usePhone ? copy('OTP পাঠান', 'Send OTP') : (isRegister ? copy('অ্যাকাউন্ট তৈরি করুন', 'Create account') : copy('প্রবেশ করুন', 'Sign in'))),
+                      : Text(isRegister ? copy('অ্যাকাউন্ট তৈরি করুন', 'Create account') : copy('প্রবেশ করুন', 'Sign in'),
                           style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-                ),
-                const SizedBox(height: 12),
-                Row(children: const [Expanded(child: Divider()), Padding(padding: EdgeInsets.symmetric(horizontal: 12), child: Text('OR')), Expanded(child: Divider())]),
-                const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  onPressed: busy ? null : signInWithFacebook,
-                  icon: const Icon(Icons.facebook_rounded, color: Color(0xFF1877F2)),
-                  label: Text(copy('Facebook দিয়ে চালিয়ে যান', 'Continue with Facebook')),
-                  style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
                 ),
                 const SizedBox(height: 20),
                 Row(mainAxisAlignment: MainAxisAlignment.center, children: [
