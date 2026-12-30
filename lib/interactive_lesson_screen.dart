@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class InteractiveLessonScreen extends StatefulWidget {
-  const InteractiveLessonScreen({super.key, required this.skill, required this.isBangla});
+  const InteractiveLessonScreen({super.key, required this.skill, required this.isBangla, required this.childId});
   final Map<String, dynamic> skill;
   final bool isBangla;
+  final String childId;
 
   @override
   State<InteractiveLessonScreen> createState() => _InteractiveLessonScreenState();
@@ -112,7 +113,7 @@ class _InteractiveLessonScreenState extends State<InteractiveLessonScreen> {
     try {
       final seconds = DateTime.now().difference(startedAt ?? DateTime.now()).inSeconds;
       final result = await client.rpc('submit_lesson_quiz', params: {
-        'p_child_id': widget.skill['child_id'],
+        'p_child_id': widget.childId,
         'p_lesson_id': lessonId,
         'p_answers': answers,
         'p_time_spent_seconds': seconds,
