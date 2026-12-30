@@ -869,6 +869,7 @@ class ParentPinScreen extends StatefulWidget {
 class _ParentPinScreenState extends State<ParentPinScreen> {
   bool get bn => widget.isBangla;
   String copy(String bangla, String english) => bn ? bangla : english;
+  String copy(String bangla, String english) => bn ? bangla : english;
   final pinController = TextEditingController();
   final confirmController = TextEditingController();
   final currentController = TextEditingController();
@@ -897,7 +898,7 @@ class _ParentPinScreenState extends State<ParentPinScreen> {
       final result = await supabase.rpc('has_parent_pin');
       if (mounted) setState(() { pinExists = result == true; loading = false; });
     } catch (_) {
-      if (mounted) setState(() { loading = false; errorText = 'PIN status যাচাই করা যায়নি।'; });
+      if (mounted) setState(() { loading = false; errorText = copy('PIN status যাচাই করা যায়নি।', 'Could not check PIN status.'); });
     }
   }
 
@@ -907,22 +908,22 @@ class _ParentPinScreenState extends State<ParentPinScreen> {
 
   Future<void> createPin() async {
     final pin = pinController.text;
-    if ((pin.length != 6 || int.tryParse(pin) == null)) { showError('৬ সংখ্যার PIN লিখুন।'); return; }
-    if (pin != confirmController.text) { showError('দুইটি PIN মিলছে না।'); return; }
+    if ((pin.length != 6 || int.tryParse(pin) == null)) { showError(copy('৬ সংখ্যার PIN লিখুন।', 'Enter a 6-digit PIN.')); return; }
+    if (pin != confirmController.text) { showError(copy('দুইটি PIN মিলছে না।', 'The PIN entries do not match.')); return; }
     setState(() { busy = true; errorText = null; });
     try {
       await supabase.rpc('set_parent_pin', params: {'p_new_pin': pin});
       await unlockWith(pin);
       if (mounted) setState(() => pinExists = true);
     } catch (e) {
-      showError('PIN তৈরি করা যায়নি। আগে PIN তৈরি থাকলে বর্তমান PIN দিয়ে আনলক করুন।');
+      showError(copy('PIN তৈরি করা যায়নি। আগে PIN তৈরি থাকলে বর্তমান PIN দিয়ে আনলক করুন।', 'Could not create the PIN. If one already exists, unlock with your current PIN.'));
     } finally { if (mounted) setState(() => busy = false); }
   }
 
   Future<void> unlockWith(String pin) async {
     final token = await supabase.rpc('verify_parent_pin_session', params: {'p_pin': pin});
     if (token is! String || token.isEmpty) {
-      showError('PIN সঠিক নয় অথবা সাময়িকভাবে লক হয়েছে। আবার চেষ্টা করুন।');
+      showError(copy('PIN সঠিক নয় অথবা সাময়িকভাবে লক হয়েছে। আবার চেষ্টা করুন।', 'Incorrect PIN or temporarily locked. Please try again.'));
       return;
     }
     parentPinSessionToken = token;
@@ -935,7 +936,7 @@ class _ParentPinScreenState extends State<ParentPinScreen> {
     if ((pin.length != 6 || int.tryParse(pin) == null)) { showError('৬ সংখ্যার PIN লিখুন।'); return; }
     setState(() { busy = true; errorText = null; });
     try { await unlockWith(pin); }
-    catch (_) { showError('PIN যাচাই করা যায়নি। আবার চেষ্টা করুন।'); }
+    catch (_) { showError(copy('PIN যাচাই করা যায়নি। আবার চেষ্টা করুন।', 'Could not verify the PIN. Please try again.')); }
     finally { if (mounted) setState(() => busy = false); }
   }
 
@@ -943,20 +944,20 @@ class _ParentPinScreenState extends State<ParentPinScreen> {
     final current = currentController.text;
     final next = newController.text;
     if ((current.length != 6 || int.tryParse(current) == null) || (next.length != 6 || int.tryParse(next) == null)) {
-      showError('বর্তমান ও নতুন PIN—দুটিই ৬ সংখ্যার হতে হবে।'); return;
+      showError(copy('বর্তমান ও নতুন PIN—দুটিই ৬ সংখ্যার হতে হবে।', 'Both current and new PINs must be 6 digits.')); return;
     }
-    if (next != confirmController.text) { showError('নতুন PIN ও নিশ্চিতকরণ PIN মিলছে না।'); return; }
+    if (next != confirmController.text) { showError(copy('নতুন PIN ও নিশ্চিতকরণ PIN মিলছে না।', 'The new PIN and confirmation do not match.')); return; }
     setState(() { busy = true; errorText = null; });
     try {
       final ok = await supabase.rpc('change_parent_pin', params: {'p_current_pin': current, 'p_new_pin': next});
-      if (ok != true) { showError('বর্তমান PIN সঠিক নয় অথবা PIN পরিবর্তন করা যায়নি।'); return; }
+      if (ok != true) { showError(copy('বর্তমান PIN সঠিক নয় অথবা PIN পরিবর্তন করা যায়নি।', 'Current PIN is incorrect or could not be changed.')); return; }
       parentPinSessionToken = null;
       parentPinSessionExpiresAt = null;
       await unlockWith(next);
       if (mounted) {
         currentController.clear(); newController.clear(); confirmController.clear();
       }
-    } catch (_) { showError('PIN পরিবর্তন করা যায়নি। আবার চেষ্টা করুন।'); }
+    } catch (_) { showError(copy('PIN পরিবর্তন করা যায়নি। আবার চেষ্টা করুন।', 'Could not change the PIN. Please try again.')); }
     finally { if (mounted) setState(() => busy = false); }
   }
 
@@ -978,8 +979,8 @@ class _ParentPinScreenState extends State<ParentPinScreen> {
             textAlign: TextAlign.center, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
           const SizedBox(height: 8),
           Text(unlocked
-            ? 'এই ডিভাইসের বর্তমান অ্যাপ সেশনে PIN যাচাই হয়েছে। সার্ভার-সাইড PIN session ১০ মিনিটে শেষ হবে।'
-            : 'Parent Settings, account ও payment-এর মতো অভিভাবক-নিয়ন্ত্রিত অংশের জন্য PIN ব্যবহার করুন।',
+            ? copy('এই ডিভাইসের বর্তমান অ্যাপ সেশনে PIN যাচাই হয়েছে। সার্ভার-সাইড PIN session ১০ মিনিটে শেষ হবে।', 'The PIN is verified for this app session on this device. The server-side PIN session expires in 10 minutes.')
+            : copy('Parent Settings, account ও payment-এর মতো অভিভাবক-নিয়ন্ত্রিত অংশের জন্য PIN ব্যবহার করুন।', 'Use a PIN to protect parent-controlled areas such as settings, account and payments.'),
             textAlign: TextAlign.center),
           const SizedBox(height: 22),
           if (!unlocked && !pinExists) ...[
@@ -1003,8 +1004,8 @@ class _ParentPinScreenState extends State<ParentPinScreen> {
             )),
             OutlinedButton.icon(onPressed: () => setState(() { changing = true; confirmController.clear(); }),
               icon: const Icon(Icons.password_rounded), label: Text(copy('PIN পরিবর্তন করুন', 'Change PIN'))),
-            const Text('নোট: এখনো Parent Settings বা Payment-এর কোনো সংবেদনশীল backend action এই token দিয়ে চালু করা হয়নি। সেগুলো যুক্ত করার সময় server-এ token যাচাই বাধ্যতামূলক হবে।',
-              style: TextStyle(fontSize: 12, height: 1.5)),
+            Text(copy('নোট: এখনো Parent Settings বা Payment-এর কোনো সংবেদনশীল backend action এই token দিয়ে চালু করা হয়নি। সেগুলো যুক্ত করার সময় server-এ token যাচাই বাধ্যতামূলক হবে।', 'Note: This token does not yet enable sensitive Parent Settings or Payment backend actions. Server-side token verification will be required when those features are added.'),
+              style: const TextStyle(fontSize: 12, height: 1.5)),
           ],
           if (errorText != null) Padding(
             padding: const EdgeInsets.only(top: 12),
