@@ -15,6 +15,8 @@ class _ParentChildReportScreenState extends State<ParentChildReportScreen> {
   String? error;
   List<Map<String, dynamic>> progressRows = [];
   List<Map<String, dynamic>> quizRows = [];
+  List<Map<String, dynamic>> dailyRows = [];
+  List<Map<String, dynamic>> earnedRewardRows = [];
 
   bool get bn => widget.child['preferred_language'] != 'en';
 
@@ -59,10 +61,23 @@ class _ParentChildReportScreenState extends State<ParentChildReportScreen> {
         .eq('child_id', widget.child['id'])
         .order('completed_at', ascending: false)
         .limit(30);
+      final since = DateTime.now().subtract(const Duration(days: 30));
+      final sinceText = '${since.year.toString().padLeft(4, '0')}-${since.month.toString().padLeft(2, '0')}-${since.day.toString().padLeft(2, '0')}';
+      final activities = await client.from('daily_learning_activity')
+        .select('activity_date, time_spent_seconds, completed_lessons')
+        .eq('child_id', widget.child['id'])
+        .gte('activity_date', sinceText)
+        .order('activity_date', ascending: false);
+      final rewards = await client.from('child_rewards')
+        .select('awarded_at, rewards(points, title_bn, title_en)')
+        .eq('child_id', widget.child['id'])
+        .order('awarded_at', ascending: false);
       if (!mounted) return;
       setState(() {
         progressRows = List<Map<String, dynamic>>.from(progress);
         quizRows = List<Map<String, dynamic>>.from(quizzes);
+        dailyRows = List<Map<String, dynamic>>.from(activities);
+        earnedRewardRows = List<Map<String, dynamic>>.from(rewards);
         loading = false;
       });
     } on PostgrestException catch (e) {
@@ -91,9 +106,29 @@ class _ParentChildReportScreenState extends State<ParentChildReportScreen> {
     return (subject[bn ? 'title_bn' : 'title_en'] ?? '').toString();
   }
 
+  int secondsSince(DateTime start) => dailyRows.where((row) {
+    final date = DateTime.tryParse(row['activity_date']?.toString() ?? '');
+    return date != null && !date.isBefore(start);
+  }).fold<int>(0, (sum, row) => sum + ((row['time_spent_seconds'] as num?)?.toInt() ?? 0));
+
+  int lessonsSince(DateTime start) => dailyRows.where((row) {
+    final date = DateTime.tryParse(row['activity_date']?.toString() ?? '');
+    return date != null && !date.isBefore(start);
+  }).fold<int>(0, (sum, row) => sum + ((row['completed_lessons'] as num?)?.toInt() ?? 0));
+
   @override
   Widget build(BuildContext context) {
     final completed = progressRows.where((row) => row['status'] == 'completed').length;
+    final today = DateTime.now();
+    final todayStart = DateTime(today.year, today.month, today.day);
+    final weekStart = todayStart.subtract(const Duration(days: 6));
+    final monthStart = todayStart.subtract(const Duration(days: 29));
+    final weeklySeconds = secondsSince(weekStart);
+    final monthlySeconds = secondsSince(monthStart);
+    final starPoints = earnedRewardRows.fold<int>(0, (sum, item) {
+      final reward = item['rewards'];
+      return sum + (reward is Map ? ((reward['points'] as num?)?.toInt() ?? 0) : 0);
+    });
     final seconds = progressRows.fold<int>(0, (sum, row) =>
       sum + ((row['time_spent_seconds'] as num?)?.toInt() ?? 0));
     final scoreSum = quizRows.fold<double>(0, (sum, row) => sum + ((row['score'] as num?)?.toDouble() ?? 0));
@@ -141,6 +176,27 @@ class _ParentChildReportScreenState extends State<ParentChildReportScreen> {
                     metric(Icons.emoji_events_rounded, maxSum > 0 ? '$scoreRate%' : '—', bn ? 'গড় নম্বর' : 'Score rate'),
                   ],
                 ),
+                const SizedBox(height: 12),
+                Card(elevation: 0, child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(bn ? 'সময়ভিত্তিক শেখার সারাংশ' : 'Learning summary by period',
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+                    const SizedBox(height: 12),
+                    Row(children: [
+                      Expanded(child: _periodStat(bn ? 'আজ' : 'Today', '${secondsSince(todayStart) ~/ 60}m', '${lessonsSince(todayStart)} ${bn ? 'পাঠ' : 'lessons'}')),
+                      Expanded(child: _periodStat(bn ? '৭ দিন' : '7 days', '${weeklySeconds ~/ 60}m', '${lessonsSince(weekStart)} ${bn ? 'পাঠ' : 'lessons'}')),
+                      Expanded(child: _periodStat(bn ? '৩০ দিন' : '30 days', '${monthlySeconds ~/ 60}m', '${lessonsSince(monthStart)} ${bn ? 'পাঠ' : 'lessons'}')),
+                    ]),
+                    const Divider(height: 22),
+                    Row(children: [
+                      const Icon(Icons.stars_rounded, color: Color(0xFFE6A52E)),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text(bn ? 'মোট অর্জিত Star Points' : 'Total earned Star Points')),
+                      Text(starPoints.toString(), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
+                    ]),
+                  ]),
+                )),
                 const SizedBox(height: 20),
                 Text(bn ? 'বিষয়ভিত্তিক অগ্রগতি' : 'Progress by subject',
                   style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
@@ -184,6 +240,13 @@ class _ParentChildReportScreenState extends State<ParentChildReportScreen> {
       ),
     );
   }
+
+  Widget _periodStat(String title, String value, String detail) => Column(children: [
+    Text(title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+    const SizedBox(height: 4),
+    Text(value, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
+    Text(detail, textAlign: TextAlign.center, style: const TextStyle(fontSize: 10)),
+  ]);
 
   Widget metric(IconData icon, String value, String label) => Card(elevation: 0,
     child: Padding(padding: const EdgeInsets.all(12), child: Column(
