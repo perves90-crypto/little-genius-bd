@@ -81,8 +81,8 @@ class _ParentChildReportScreenState extends State<ParentChildReportScreen> {
         earnedRewardRows = List<Map<String, dynamic>>.from(rewards);
         loading = false;
       });
-    } on PostgrestException catch (e) {
-      if (mounted) setState(() { error = e.message; loading = false; });
+    } on PostgrestException catch (_) {
+      if (mounted) setState(() { error = bn ? 'শেখার রিপোর্ট লোড করা যায়নি। আবার চেষ্টা করুন।' : 'Could not load the learning report. Please try again.'; loading = false; });
     } catch (_) {
       if (mounted) setState(() { error = bn ? 'শেখার রিপোর্ট লোড করা যায়নি।' : 'Could not load the learning report.'; loading = false; });
     }
