@@ -96,7 +96,7 @@ class _InteractiveLessonScreenState extends State<InteractiveLessonScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        error = e.toString().replaceFirst('Exception: ', '');
+        error = bn ? 'পাঠটি লোড করা যায়নি। আবার চেষ্টা করো।' : 'Could not load this lesson. Please try again.';
         loading = false;
       });
     }
@@ -124,7 +124,7 @@ class _InteractiveLessonScreenState extends State<InteractiveLessonScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text((bn ? 'কুইজ জমা হয়নি: ' : 'Quiz could not be submitted: ') + e.toString().replaceFirst('Exception: ', '')),
+        content: Text(bn ? 'কুইজ জমা হয়নি। সংযোগ পরীক্ষা করে আবার চেষ্টা করো।' : 'Quiz could not be submitted. Check your connection and try again.'),
       ));
     } finally {
       if (mounted) setState(() => submitting = false);
