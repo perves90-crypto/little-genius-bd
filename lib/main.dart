@@ -571,7 +571,7 @@ class _ChildLearningHomeScreenState extends State<ChildLearningHomeScreen> {
                         isThreeLine: true,
                         trailing: const Icon(Icons.chevron_right_rounded),
                         onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                          builder: (_) => SubjectSkillScreen(subject: subject, skills: subjectSkills, isBangla: bn))),
+                          builder: (_) => SubjectSkillScreen(subject: subject, skills: subjectSkills, isBangla: bn, childId: widget.child['id'].toString()))),
                       ),
                     );
                   }),
@@ -602,10 +602,11 @@ class _ChildLearningHomeScreenState extends State<ChildLearningHomeScreen> {
 }
 
 class SubjectSkillScreen extends StatelessWidget {
-  const SubjectSkillScreen({super.key, required this.subject, required this.skills, required this.isBangla});
+  const SubjectSkillScreen({super.key, required this.subject, required this.skills, required this.isBangla, required this.childId});
   final Map<String, dynamic> subject;
   final List<Map<String, dynamic>> skills;
   final bool isBangla;
+  final String childId;
 
   @override
   Widget build(BuildContext context) {
@@ -625,7 +626,7 @@ class SubjectSkillScreen extends StatelessWidget {
             subtitle: Text(objective?.toString() ?? ''),
             trailing: const Icon(Icons.chevron_right_rounded),
             onTap: () => Navigator.of(context).push(MaterialPageRoute(
-              builder: (_) => SkillLevelScreen(skill: skill, isBangla: isBangla))),
+              builder: (_) => SkillLevelScreen(skill: skill, isBangla: isBangla, childId: childId))),
           ));
         }),
       ]),
@@ -634,9 +635,10 @@ class SubjectSkillScreen extends StatelessWidget {
 }
 
 class SkillLevelScreen extends StatefulWidget {
-  const SkillLevelScreen({super.key, required this.skill, required this.isBangla});
+  const SkillLevelScreen({super.key, required this.skill, required this.isBangla, required this.childId});
   final Map<String, dynamic> skill;
   final bool isBangla;
+  final String childId;
   @override
   State<SkillLevelScreen> createState() => _SkillLevelScreenState();
 }
@@ -689,7 +691,7 @@ class _SkillLevelScreenState extends State<SkillLevelScreen> {
               const SizedBox(height: 18),
               FilledButton.icon(
                 onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => InteractiveLessonScreen(skill: widget.skill, isBangla: bn))),
+                  builder: (_) => InteractiveLessonScreen(skill: widget.skill, isBangla: bn, childId: widget.childId))),
                 icon: const Icon(Icons.play_circle_fill_rounded),
                 label: Text(bn ? 'এই দক্ষতার পাঠ শুরু করো' : 'Start this skill lesson'),
                 style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
