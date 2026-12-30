@@ -1,44 +1,34 @@
-# Authentication provider setup
+# Little Genius BD
 
-The Flutter client offers three parent sign-in methods:
+A bilingual Bangla + English learning app for children aged 2–10, built with Flutter and Supabase.
 
-1. Email + password (Supabase Auth)
-2. WhatsApp one-time password (OTP)
-3. Facebook OAuth
+## Phase 1 foundation
 
-The client code is committed, but external provider credentials and callback configuration must be completed before these methods work end-to-end.
+- Flutter app entry point with Supabase initialization.
+- Parent registration, email/password sign-in, and password reset.
+- Parent dashboard with multiple child profiles.
+- Child profile creation and child learning-home placeholder.
+- Supabase database foundation, parent/child ownership policies, curriculum skill mapping, and parent PIN security functions.
 
-## Email + password
-- Supabase Dashboard → Authentication → Sign In / Providers → Email.
-- Enable Email provider and choose whether email confirmation is required.
-- Configure production SMTP before public launch; default mail delivery is restricted for production use.
-- Configure the app's password recovery/deep-link route before enabling password recovery in production.
+## Parent security PIN
 
-## WhatsApp OTP
-Supabase documents WhatsApp OTP support only with Twilio or Twilio Verify.
-- Supabase Dashboard → Authentication → Sign In / Providers → Phone.
-- Enable Phone provider.
-- Configure a supported Twilio/Twilio Verify SMS provider and WhatsApp channel/template as required by the provider.
-- Confirm the WhatsApp sender/template and destination country support with the provider.
-- Set conservative OTP rate limits and CAPTCHA before public launch.
-- Provider fees may apply. No paid provider has been purchased or enabled by this repository change.
+- Six-digit PIN setup and verification UI is connected to Supabase RPCs.
+- PIN attempts are rate-limited by the database: five failed attempts trigger a 15-minute lock.
+- Successful verification issues a server-side session token that expires after 10 minutes.
+- The app currently keeps this token in memory only; it is cleared on sign-out.
+- Parent Settings and payment actions are not yet implemented. Any future sensitive backend action must validate the session token server-side; a hidden screen or client-side flag is not authorization.
 
-## Facebook Login
-- Create/configure a Facebook app in Meta for Developers and enable the Facebook Login product.
-- In Supabase Dashboard → Authentication → Sign In / Providers → Facebook, enable Facebook and enter the Facebook App ID and App Secret.
-- Add the Supabase Auth callback URL shown in the Supabase Facebook provider configuration to the Facebook app's Valid OAuth Redirect URIs.
-- Add `io.supabase.flutter://login-callback/` to Supabase Auth's allowed redirect URLs.
-- Configure Android intent filters for the same URI scheme in the generated Flutter Android project, then test OAuth return on a physical device.
-- Keep the Facebook App Secret only in Supabase provider settings. Never place it in Flutter source, GitHub, or the APK.
+## Authentication
 
-## Android OAuth deep link
-When the Flutter Android project scaffold is generated, add an intent filter to the MainActivity in `android/app/src/main/AndroidManifest.xml` for:
-- scheme: `io.supabase.flutter`
-- host: `login-callback`
+Email + Password is the only active parent sign-in method in this free-first phase. WhatsApp OTP and Facebook Login are deferred. See [AUTH_SETUP.md](AUTH_SETUP.md).
 
-Do not add an intent filter to an application that does not yet have the standard Flutter Android scaffold.
+## Supabase project
 
-## Verification status
-- Client code paths for email/password, WhatsApp OTP send/verify, and Facebook OAuth initiation are present.
-- This repository change does not configure external Meta/Twilio credentials or enable providers in Supabase.
-- End-to-end sign-in and Android deep-link return still need device testing.
+The Flutter client uses the project's publishable key only. Never place a Supabase secret/service-role key in the app or repository.
+
+## Current limitations
+
+- The full Android platform scaffold and APK have not yet been generated.
+- No Flutter build, analyzer, or physical-device test has been run yet.
+- Child dashboard subject tiles are placeholders; lesson delivery, quizzes, offline sync, parent reports, and subscriptions remain future work.
+- Configure production email delivery, redirect/deep links, CAPTCHA, and rate limits before public launch.
