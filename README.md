@@ -1,34 +1,44 @@
-# Little Genius BD
+# Authentication provider setup
 
-A bilingual (Bangla + English) Android learning app for children aged 2–10.
+The Flutter client offers three parent sign-in methods:
 
-## Product foundation
-- Flutter Android client
-- Supabase project: `bmpbymvoallbqpkgsgpp` (Mumbai, ap-south-1, Free plan)
-- Parent account owns multiple child profiles
-- Child profiles have no separate email, phone, or password
-- Parent PIN protects parent-only settings and purchases
-- Age bands: 2–3 Foundation, 4–5 Early Learning, 6–7 Primary Learning, 8–10 Advanced Learning
-- Free + Premium learning access; purchases remain behind a parent gate
+1. Email + password (Supabase Auth)
+2. WhatsApp one-time password (OTP)
+3. Facebook OAuth
 
-## Security requirements
-- Never place Supabase service-role or secret keys in the app.
-- Use only the publishable key in the client.
-- Enforce ownership and authorization with database RLS and server-side functions.
-- Never expose parent PIN hashes, answer keys, payment secrets, or audit data to the client.
-- Parent PIN verification must use the server-issued short-lived session token for protected actions.
+The client code is committed, but external provider credentials and callback configuration must be completed before these methods work end-to-end.
 
-## Current status
-- Supabase schema, RLS, age-level/subject seeds, curriculum skill structure, parent auth profile triggers, and PIN/session foundations have been created and security-advisor checked.
-- Parent/child end-to-end auth tests are pending.
-- This repository starts the Flutter client foundation. Registration/login UI is a presentation prototype until the account identifier and verification flow are finalized.
+## Email + password
+- Supabase Dashboard → Authentication → Sign In / Providers → Email.
+- Enable Email provider and choose whether email confirmation is required.
+- Configure production SMTP before public launch; default mail delivery is restricted for production use.
+- Configure the app's password recovery/deep-link route before enabling password recovery in production.
 
-## Run
-Install Flutter stable, then run:
-```sh
-flutter pub get
-flutter run
-```
+## WhatsApp OTP
+Supabase documents WhatsApp OTP support only with Twilio or Twilio Verify.
+- Supabase Dashboard → Authentication → Sign In / Providers → Phone.
+- Enable Phone provider.
+- Configure a supported Twilio/Twilio Verify SMS provider and WhatsApp channel/template as required by the provider.
+- Confirm the WhatsApp sender/template and destination country support with the provider.
+- Set conservative OTP rate limits and CAPTCHA before public launch.
+- Provider fees may apply. No paid provider has been purchased or enabled by this repository change.
 
-## Configuration
-Do not commit secrets. Supply public app configuration at build time using Dart defines or a secure CI environment. The Supabase publishable key is intended for client use; RLS remains mandatory.
+## Facebook Login
+- Create/configure a Facebook app in Meta for Developers and enable the Facebook Login product.
+- In Supabase Dashboard → Authentication → Sign In / Providers → Facebook, enable Facebook and enter the Facebook App ID and App Secret.
+- Add the Supabase Auth callback URL shown in the Supabase Facebook provider configuration to the Facebook app's Valid OAuth Redirect URIs.
+- Add `io.supabase.flutter://login-callback/` to Supabase Auth's allowed redirect URLs.
+- Configure Android intent filters for the same URI scheme in the generated Flutter Android project, then test OAuth return on a physical device.
+- Keep the Facebook App Secret only in Supabase provider settings. Never place it in Flutter source, GitHub, or the APK.
+
+## Android OAuth deep link
+When the Flutter Android project scaffold is generated, add an intent filter to the MainActivity in `android/app/src/main/AndroidManifest.xml` for:
+- scheme: `io.supabase.flutter`
+- host: `login-callback`
+
+Do not add an intent filter to an application that does not yet have the standard Flutter Android scaffold.
+
+## Verification status
+- Client code paths for email/password, WhatsApp OTP send/verify, and Facebook OAuth initiation are present.
+- This repository change does not configure external Meta/Twilio credentials or enable providers in Supabase.
+- End-to-end sign-in and Android deep-link return still need device testing.
