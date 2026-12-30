@@ -13,12 +13,23 @@ class InteractiveLessonScreen extends StatefulWidget {
 class _InteractiveLessonScreenState extends State<InteractiveLessonScreen> {
   final client = Supabase.instance.client;
   bool loading = true;
+  bool quizLoading = false;
+  bool submitting = false;
   String? error;
   String? lessonTitle;
+  String? lessonId;
   Map<String, dynamic> body = {};
+  List<Map<String, dynamic>> questions = [];
+  final Map<String, String> answers = {};
+  Map<String, dynamic>? quizResult;
   int stepIndex = 0;
+  DateTime? startedAt;
 
   bool get bn => widget.isBangla;
+  String localized(dynamic value) {
+    if (value is Map) return (value[bn ? 'bn' : 'en'] ?? value['en'] ?? '').toString();
+    return value?.toString() ?? '';
+  }
 
   @override
   void initState() {
@@ -27,6 +38,7 @@ class _InteractiveLessonScreenState extends State<InteractiveLessonScreen> {
   }
 
   Future<void> loadLesson() async {
+    setState(() { loading = true; error = null; });
     try {
       final course = await client.from('courses')
           .select('id')
@@ -63,10 +75,20 @@ class _InteractiveLessonScreenState extends State<InteractiveLessonScreen> {
         }
       }
       selected ??= Map<String, dynamic>.from(contents.first['body'] as Map);
+
+      final quizRows = await client.from('questions')
+          .select('id, prompt, options, explanation, question_type, sort_order')
+          .eq('lesson_id', lesson['id'])
+          .eq('is_active', true)
+          .order('sort_order');
+
       if (!mounted) return;
       setState(() {
+        lessonId = lesson['id'].toString();
         lessonTitle = (bn ? lesson['title_bn'] : lesson['title_en']).toString();
         body = selected!;
+        questions = List<Map<String, dynamic>>.from(quizRows);
+        startedAt = DateTime.now();
         loading = false;
       });
     } catch (e) {
@@ -76,6 +98,112 @@ class _InteractiveLessonScreenState extends State<InteractiveLessonScreen> {
         loading = false;
       });
     }
+  }
+
+  Future<void> submitQuiz() async {
+    if (submitting || lessonId == null || questions.isEmpty) return;
+    if (answers.length != questions.length) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(bn ? 'সব প্রশ্নের উত্তর নির্বাচন করো।' : 'Please answer every question.'),
+      ));
+      return;
+    }
+    setState(() => submitting = true);
+    try {
+      final seconds = DateTime.now().difference(startedAt ?? DateTime.now()).inSeconds;
+      final result = await client.rpc('submit_lesson_quiz', params: {
+        'p_child_id': widget.skill['child_id'],
+        'p_lesson_id': lessonId,
+        'p_answers': answers,
+        'p_time_spent_seconds': seconds,
+      });
+      if (!mounted) return;
+      setState(() => quizResult = Map<String, dynamic>.from(result as Map));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text((bn ? 'কুইজ জমা হয়নি: ' : 'Quiz could not be submitted: ') + e.toString().replaceFirst('Exception: ', '')),
+      ));
+    } finally {
+      if (mounted) setState(() => submitting = false);
+    }
+  }
+
+  Widget buildQuiz() {
+    if (questions.isEmpty) {
+      return Card(elevation: 0, child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Text(bn ? 'এই পাঠের কুইজ এখনো প্রস্তুত নয়।' : 'The quiz for this lesson is not available yet.'),
+      ));
+    }
+
+    if (quizResult != null) {
+      final score = quizResult!['score'] ?? 0;
+      final maxScore = quizResult!['max_score'] ?? 0;
+      final feedback = List<Map<String, dynamic>>.from(quizResult!['feedback'] as List? ?? const []);
+      return Card(elevation: 0, child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Text('🏆', textAlign: TextAlign.center, style: TextStyle(fontSize: 48)),
+          Text(bn ? 'তোমার ফলাফল' : 'Your result',
+            textAlign: TextAlign.center, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 8),
+          Text('$score / $maxScore',
+            textAlign: TextAlign.center, style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w900, color: Color(0xFF5148C8))),
+          const SizedBox(height: 14),
+          ...feedback.map((item) => ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(item['is_correct'] == true ? Icons.check_circle_rounded : Icons.info_outline_rounded,
+              color: item['is_correct'] == true ? Colors.green : Colors.orange),
+            title: Text(localized(item['prompt'])),
+            subtitle: Text(localized(item['explanation'])),
+          )),
+          const SizedBox(height: 10),
+          FilledButton.icon(
+            onPressed: () => Navigator.of(context).pop(),
+            icon: const Icon(Icons.check_circle_outline_rounded),
+            label: Text(bn ? 'শেষ করো' : 'Finish'),
+          ),
+        ]),
+      ));
+    }
+
+    return Card(elevation: 0, child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(bn ? 'এবার ছোট্ট কুইজ!' : 'Quick quiz time!',
+          style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 12),
+        ...questions.map((question) {
+          final id = question['id'].toString();
+          final options = List<Map<String, dynamic>>.from(question['options'] as List? ?? const []);
+          return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(localized(question['prompt']), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 6),
+            ...options.map((option) {
+              final optionId = option['id'].toString();
+              return RadioListTile<String>(
+                value: optionId,
+                groupValue: answers[id],
+                onChanged: (value) => setState(() { if (value != null) answers[id] = value; }),
+                title: Text(localized(option)),
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+              );
+            }),
+            const Divider(height: 20),
+          ]);
+        }),
+        FilledButton.icon(
+          onPressed: submitting ? null : submitQuiz,
+          icon: submitting
+              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+              : const Icon(Icons.send_rounded),
+          label: Text(submitting ? (bn ? 'জমা হচ্ছে…' : 'Submitting…') : (bn ? 'উত্তর জমা দাও' : 'Submit answers')),
+          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+        ),
+      ]),
+    ));
   }
 
   @override
@@ -160,12 +288,7 @@ class _InteractiveLessonScreenState extends State<InteractiveLessonScreen> {
                                 ]),
                               ),
                             ),
-                            FilledButton.icon(
-                              onPressed: () => Navigator.of(context).pop(),
-                              icon: const Icon(Icons.check_circle_outline_rounded),
-                              label: Text(bn ? 'শেষ করুন' : 'Finish lesson'),
-                              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
-                            ),
+                            buildQuiz(),
                           ],
                         ],
                       ),
