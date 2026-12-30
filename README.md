@@ -39,7 +39,7 @@ The Flutter client uses the project's publishable key only. Never place a Supaba
 
 - The full Android platform scaffold and APK have not yet been generated.
 - No Flutter build, analyzer, or physical-device test has been run yet.
-- Lesson delivery, quizzes, offline sync, parent reports, and subscriptions remain future work.
+- Offline lesson sync, full parent reporting, subscriptions, and audio playback remain future work.
 - Configure production email delivery, redirect/deep links, CAPTCHA, and rate limits before public launch.
 
 
@@ -49,5 +49,8 @@ The Flutter client uses the project's publishable key only. Never place a Supaba
 - Added three free Foundation (ages 2–3) pilot lessons: Bangla vowels, English A/B, and counting 1–3.
 - Each lesson has Bangla and English content records and one stored quiz question.
 - Skill navigation now opens the matching published lesson for the child's age level and subject.
-- The current pilot is a guided learning flow; quiz answer validation, saved lesson progress, audio playback, and offline lesson caching are not implemented yet.
+- Quizzes are submitted through a server-graded RPC; correct answers are not returned to the client.
+- Direct client INSERT/UPDATE access to quiz attempts and learning progress is revoked; the server function validates child ownership and age eligibility.
+- Completed lesson count and total learning time are displayed in the child learning home.
+- Quiz types beyond single-choice, detailed parent reports, audio playback, and offline lesson caching are not implemented yet.
 - Flutter analyzer, Android build, and physical-device testing have not yet been run.
