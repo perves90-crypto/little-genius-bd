@@ -356,7 +356,7 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
                 tooltip: copy('শেখার রিপোর্ট', 'Learning report'),
                 icon: const Icon(Icons.analytics_outlined, color: Color(0xFF635BDA)),
                 onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => ParentChildReportScreen(child: child))),
+                  builder: (_) => ParentChildReportScreen(child: child, isBangla: parentBn))),
               ),
               onTap: () => Navigator.of(context).push(MaterialPageRoute(
                 builder: (_) => ChildLearningHomeScreen(child: child)))))),
